@@ -3,290 +3,129 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Krzysztof Mazur</title>
-<meta name="description" content="Personal knowledge archive. Interactive tools, curated references, and collected experiments.">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
-<style>
-  *, *::before, *::after {
-    margin: 0;
-    padding: 0;
-    box-sizing: border-box;
-  }
-
-  body {
-    font-family: 'JetBrains Mono', monospace;
-    background: #111113;
-    color: #ededef;
-    font-size: 15px;
-    line-height: 1.6;
-    -webkit-font-smoothing: antialiased;
-    -moz-osx-font-smoothing: grayscale;
-  }
-
-  .container {
-    max-width: 700px;
-    margin: 0 auto;
-    padding: 80px 24px 120px;
-  }
-
-  /* Header */
-  .header {
-    margin-bottom: 64px;
-  }
-
-  .header h1 {
-    font-size: 20px;
-    font-weight: 500;
-    letter-spacing: -0.02em;
-    margin-bottom: 6px;
-  }
-
-  .header p {
-    font-size: 14px;
-    color: #71717a;
-  }
-
-  .rule {
-    border: none;
-    border-top: 1px solid #27272a;
-    margin-top: 24px;
-  }
-
-  /* Section labels */
-  .section-label {
-    font-size: 12px;
-    color: #71717a;
-    text-transform: lowercase;
-    letter-spacing: 0.05em;
-    margin-bottom: 20px;
-  }
-
-  section {
-    margin-bottom: 56px;
-  }
-
-  .section-divider {
-    border: none;
-    border-top: 1px solid #27272a;
-    margin-bottom: 56px;
-  }
-
-  /* Projects */
-  .project-list {
-    list-style: none;
-  }
-
-  .project-row {
-    border-bottom: 1px solid #27272a;
-  }
-
-  .project-row:first-child {
-    border-top: 1px solid #27272a;
-  }
-
-  .project-link {
-    display: flex;
-    align-items: baseline;
-    gap: 16px;
-    padding: 14px 12px;
-    text-decoration: none;
-    color: inherit;
-    position: relative;
-    transition: background 0.2s ease;
-  }
-
-  .project-link::after {
-    content: '';
-    position: absolute;
-    bottom: 0;
-    left: 12px;
-    right: 12px;
-    height: 1.5px;
-    transition: height 0.2s ease, opacity 0.2s ease;
-    opacity: 0.6;
-  }
-
-  .project-row:nth-child(1) .project-link::after { background: #4ade80; }
-  .project-row:nth-child(2) .project-link::after { background: #38bdf8; }
-  .project-row:nth-child(3) .project-link::after { background: #c084fc; }
-
-  .project-row:nth-child(1) .project-link:hover { background: rgba(74, 222, 128, 0.06); }
-  .project-row:nth-child(2) .project-link:hover { background: rgba(56, 189, 248, 0.06); }
-  .project-row:nth-child(3) .project-link:hover { background: rgba(192, 132, 252, 0.06); }
-
-  .project-link:hover::after {
-    height: 3px;
-    opacity: 1;
-  }
-
-  .project-title {
-    font-weight: 700;
-    font-size: 14px;
-    white-space: nowrap;
-    flex-shrink: 0;
-  }
-
-  .project-tags {
-    font-size: 11px;
-    color: #71717a;
-    white-space: nowrap;
-    flex-shrink: 0;
-  }
-
-  .project-tags span {
-    display: inline-block;
-    padding: 1px 6px;
-    border: 1px solid #3f3f46;
-    border-radius: 3px;
-    margin-right: 4px;
-  }
-
-  .project-desc {
-    font-size: 13px;
-    font-weight: 400;
-    color: #71717a;
-    text-align: right;
-    flex-grow: 1;
-    min-width: 0;
-  }
-
-  /* Archive */
-  .archive-links {
-    font-size: 14px;
-    line-height: 2;
-    display: flex;
-    align-items: center;
-    gap: 0;
-  }
-
-  .archive-links a {
-    color: #ededef;
-    text-decoration: none;
-    padding-bottom: 1px;
-    border-bottom: 1px solid transparent;
-    transition: color 0.15s ease, border-color 0.2s ease;
-  }
-
-  .archive-links a:hover {
-    color: #fff;
-    border-bottom-color: #71717a;
-  }
-
-  .archive-sep {
-    display: inline-block;
-    width: 1px;
-    height: 14px;
-    background: #3f3f46;
-    margin: 0 14px;
-    vertical-align: middle;
-    user-select: none;
-  }
-
-  /* Elsewhere */
-  .elsewhere a {
-    font-size: 14px;
-    color: #ededef;
-    text-decoration: none;
-    padding-bottom: 1px;
-    border-bottom: 1px solid transparent;
-    transition: color 0.15s ease, border-color 0.2s ease;
-  }
-
-  .elsewhere a:hover {
-    color: #fff;
-    border-bottom-color: #71717a;
-  }
-
-  /* Focus */
-  :focus-visible {
-    outline: 2px solid #71717a;
-    outline-offset: 2px;
-  }
-
-  /* Responsive */
-  @media (max-width: 600px) {
-    .container {
-      padding: 48px 20px 80px;
-    }
-
-    .project-link {
-      flex-wrap: wrap;
-      gap: 6px;
-      padding: 12px 8px;
-    }
-
-    .project-desc {
-      text-align: left;
-      width: 100%;
-      flex-basis: 100%;
-    }
-
-    .archive-links {
-      flex-direction: column;
-      align-items: flex-start;
-      gap: 6px;
-    }
-
-    .archive-sep {
-      display: none;
-    }
-  }
-</style>
+<title>Krzysztof Mazur — Software Engineer</title>
+<meta name="description" content="Krzysztof Mazur’s collection of browser tools, engineering notes and references. Estimate AI session costs or plan what to pack.">
+<link rel="icon" href="./assets/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="./assets/fonts/geist.woff2" as="font" type="font/woff2" crossorigin>
+<script src="./assets/site.js"></script>
+<link rel="stylesheet" href="./assets/site.css">
+<link rel="stylesheet" href="./archive.css">
+<script type="module" src="./assets/terrain.js"></script>
 </head>
 <body>
-<div class="container">
+<a class="skip-link" href="#main">Skip to content</a>
+<header class="site-head" id="top">
+  <div class="wrap nav-wrap">
+    <a class="brand" href="./" aria-label="Krzysztof Mazur, home"><svg class="mark" aria-hidden="true"><use href="./assets/icons.svg#mark"></use></svg></a>
+    <nav class="site-nav" aria-label="Main">
+      <a href="./" aria-current="page">Home</a>
+      <a href="./#tools">Tools</a>
+      <a href="./#notes">Notes</a>
+      <a href="./#archive">Archive</a>
+    </nav>
+    <div class="nav-actions">
+      <a href="https://github.com/kmazur" aria-label="GitHub profile"><svg class="github" aria-hidden="true"><use href="./assets/icons.svg#github"></use></svg><span>GitHub</span></a>
+      <button type="button" class="theme-switch" aria-label="Dark mode" aria-pressed="false" hidden>
+        <svg class="icon moon" aria-hidden="true"><use href="./assets/icons.svg#moon"></use></svg>
+        <svg class="icon sun" aria-hidden="true"><use href="./assets/icons.svg#sun"></use></svg>
+      </button>
+    </div>
+  </div>
+</header>
 
-  <header class="header">
-    <h1>Krzysztof Mazur</h1>
-    <p>software engineer, personal knowledge archive</p>
-    <hr class="rule">
-  </header>
+<main class="wrap" id="main">
+  <div class="hero">
+    <div class="intro">
+      <p class="eyebrow">Software engineer</p>
+      <h1>Krzysztof Mazur<span>.</span></h1>
+      <p class="description">I build tools and keep notes on software engineering, algorithms, and system design.</p>
+    </div>
+    <div class="landscape" aria-hidden="true">
+      <svg viewBox="0 0 600 320" fill="none">
+        <defs>
+          <pattern id="grid" width="28" height="28" patternUnits="userSpaceOnUse">
+            <circle cx="2" cy="2" r="1" fill="currentColor" opacity=".18"/>
+          </pattern>
+          <linearGradient id="fade">
+            <stop stop-color="white" stop-opacity="0"/>
+            <stop offset=".18" stop-color="white"/>
+            <stop offset=".84" stop-color="white"/>
+            <stop offset="1" stop-color="white" stop-opacity="0"/>
+          </linearGradient>
+          <mask id="horizon"><rect width="600" height="320" fill="url(#fade)"/></mask>
+        </defs>
+        <rect x="0" y="12" width="600" height="286" fill="url(#grid)" mask="url(#horizon)"/>
+        <g stroke="currentColor" opacity=".52">
+          <path d="M81 58h10m-5-5v10M529 58h10m-5-5v10M81 254h10m-5-5v10M529 254h10m-5-5v10"/>
+          <path stroke-dasharray="2 5" opacity=".6" d="M30 170h540M450 16v278"/>
+        </g>
+        <circle cx="398" cy="111" r="70" fill="var(--accent)"/>
+        <g id="terrain" mask="url(#horizon)"></g>
+      </svg>
+    </div>
+  </div>
 
-  <section>
-    <div class="section-label">projects</div>
-    <ul class="project-list">
-      <li class="project-row">
-        <a class="project-link" href="./experiments/web/jdk/">
-          <span class="project-title">JDK Explorer</span>
-          <span class="project-tags"><span>java</span><span>web</span></span>
-          <span class="project-desc">browse JDK versions, features, and API changes</span>
-        </a>
-      </li>
-      <li class="project-row">
-        <a class="project-link" href="./experiments/web/travel/">
-          <span class="project-title">Travel Checklist</span>
-          <span class="project-tags"><span>js</span><span>pwa</span></span>
-          <span class="project-desc">packing list generator for trips</span>
-        </a>
-      </li>
-      <li class="project-row">
-        <a class="project-link" href="./tools/cost-estimator/">
-          <span class="project-title">Cost Estimator</span>
-          <span class="project-tags"><span>js</span><span>tool</span></span>
-          <span class="project-desc">estimate Claude Code session costs</span>
-        </a>
-      </li>
+  <section id="tools">
+    <h2 class="section-title">Tools</h2>
+    <div class="tool-grid">
+      <a class="tool-card panel" href="./tools/cost-estimator/">
+        <div>
+          <h3>AI Cost Estimator</h3>
+          <p>Compare AI models and estimate session and monthly costs.</p>
+          <span class="open-link">Open tool <svg class="icon" aria-hidden="true"><use href="./assets/icons.svg#arrow"></use></svg></span>
+        </div>
+        <svg class="illustration" aria-hidden="true"><use href="./assets/tools.svg#bars"></use></svg>
+      </a>
+      <a class="tool-card panel" href="./experiments/web/travel/">
+        <div>
+          <h3>Travel Checklist</h3>
+          <p>Filter a packing list by trip type and track what’s in your bag.</p>
+          <span class="open-link">Open tool <svg class="icon" aria-hidden="true"><use href="./assets/icons.svg#arrow"></use></svg></span>
+        </div>
+        <svg class="illustration" aria-hidden="true"><use href="./assets/tools.svg#plane"></use></svg>
+      </a>
+    </div>
+  </section>
+
+  <section id="notes">
+    <div class="row-title">
+      <h2 class="section-title">Notes</h2>
+      <a class="link" href="https://github.com/kmazur/kmazur.github.io/tree/master/content/drafts">All drafts <svg class="icon" aria-hidden="true"><use href="./assets/icons.svg#up-right"></use></svg></a>
+    </div>
+    <ul class="note-list">
+      <li><a href="https://github.com/kmazur/kmazur.github.io/blob/master/content/drafts/interview-preparation-system-design.md">
+        <svg class="icon" aria-hidden="true"><use href="./assets/icons.svg#file"></use></svg><span>Preparing for a system design interview</span>
+        <span class="category">System design</span><svg class="icon" aria-hidden="true"><use href="./assets/icons.svg#up-right"></use></svg>
+      </a></li>
+      <li><a href="https://github.com/kmazur/kmazur.github.io/blob/master/content/drafts/competitive-programming.md">
+        <svg class="icon" aria-hidden="true"><use href="./assets/icons.svg#file"></use></svg><span>Competitive programming</span>
+        <span class="category">Algorithms</span><svg class="icon" aria-hidden="true"><use href="./assets/icons.svg#up-right"></use></svg>
+      </a></li>
+      <li><a href="https://github.com/kmazur/kmazur.github.io/blob/master/content/drafts/code-review.md">
+        <svg class="icon" aria-hidden="true"><use href="./assets/icons.svg#file"></use></svg><span>Code review checklist and resources</span>
+        <span class="category">Code quality</span><svg class="icon" aria-hidden="true"><use href="./assets/icons.svg#up-right"></use></svg>
+      </a></li>
+      <li><a href="https://github.com/kmazur/kmazur.github.io/blob/master/content/drafts/interview-preparation-coding.md">
+        <svg class="icon" aria-hidden="true"><use href="./assets/icons.svg#file"></use></svg><span>Preparing for a coding interview</span>
+        <span class="category">Interviews</span><svg class="icon" aria-hidden="true"><use href="./assets/icons.svg#up-right"></use></svg>
+      </a></li>
     </ul>
   </section>
 
-  <hr class="section-divider">
-
-  <section>
-    <div class="section-label">archive</div>
+  <section id="archive">
+    <h2 class="section-title">Archive</h2>
     <div class="archive-links">
-      <a href="https://github.com/kmazur/kmazur.github.io/tree/master/content/drafts">Drafts</a><span class="archive-sep"></span><a href="https://github.com/kmazur/kmazur.github.io/tree/master/data">Data</a><span class="archive-sep"></span><a href="https://github.com/kmazur/kmazur.github.io/tree/master/tools">Tools</a><span class="archive-sep"></span><a href="https://github.com/kmazur/kmazur.github.io/tree/master/references">References</a>
+      <a href="https://github.com/kmazur/kmazur.github.io/tree/master/data">Data <svg class="icon" aria-hidden="true"><use href="./assets/icons.svg#up-right"></use></svg></a>
+      <a href="https://github.com/kmazur/kmazur.github.io/tree/master/references">References <svg class="icon" aria-hidden="true"><use href="./assets/icons.svg#up-right"></use></svg></a>
+      <a href="https://github.com/kmazur/kmazur.github.io/tree/master/tools">Tool source code <svg class="icon" aria-hidden="true"><use href="./assets/icons.svg#up-right"></use></svg></a>
+      <a href="https://github.com/kmazur/kmazur.github.io">Site repository <svg class="icon" aria-hidden="true"><use href="./assets/icons.svg#up-right"></use></svg></a>
     </div>
   </section>
+</main>
 
-  <section>
-    <div class="section-label">elsewhere</div>
-    <div class="elsewhere">
-      <a href="https://github.com/kmazur/kmazur.github.io">GitHub</a>
-    </div>
-  </section>
-
-</div>
+<footer class="wrap site-footer">
+  <span>&copy; Krzysztof Mazur</span>
+  <a class="link back-top" href="#top">Back to top <svg class="icon" aria-hidden="true"><use href="./assets/icons.svg#up"></use></svg></a>
+</footer>
 </body>
 </html>

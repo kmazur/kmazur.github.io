@@ -1,112 +1,118 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Packing Checklist</title>
-    <meta name="description" content="Interactive packing checklist with tag filtering, search, and progress tracking.">
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="./styles.css?v=20260406-1">
-    <script defer src="./app.js?v=20260406-1"></script>
-    <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.9/dist/cdn.min.js"></script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Travel Checklist — Krzysztof Mazur</title>
+<meta name="description" content="Search a packing checklist, filter by trip type, and keep track of what you’ve packed in this browser.">
+<link rel="icon" href="../../../assets/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="../../../assets/fonts/geist.woff2" as="font" type="font/woff2" crossorigin>
+<script src="../../../assets/site.js"></script>
+<link rel="stylesheet" href="../../../assets/site.css">
+<link rel="stylesheet" href="./styles.css">
+<script type="module" src="./app.js"></script>
 </head>
 <body>
-<div class="container" x-data="travelChecklistApp()" x-cloak>
-
-    <!-- Header -->
-    <header class="header">
-        <div class="header-top">
-            <h1>Packing Checklist <a href="../../..">mazur.km</a></h1>
-            <div class="header-actions">
-                <button class="btn" :class="{ 'btn-active': hidePackedMode }" @click="hidePackedMode = !hidePackedMode"
-                    x-text="hidePackedMode ? 'show all' : 'hide packed'"></button>
-                <button class="btn" @click="copyPacked()" x-text="copyState"></button>
-                <button class="btn" @click="clearChecks()">clear</button>
-            </div>
-        </div>
-        <div class="progress-row">
-            <div class="progress-track">
-                <div class="progress-fill" :style="`width: ${progressPercent()}%`"></div>
-            </div>
-            <span class="progress-label" x-text="`${packedCount()}/${totalCount()} packed`"></span>
-        </div>
-    </header>
-
-    <!-- Filter Bar -->
-    <div class="filter-bar">
-        <input class="search-input" type="text" placeholder="search..."
-            x-model="searchQuery" @input.debounce.150ms>
-
-        <template x-for="group in tagGroups()" :key="group.label">
-            <div class="tag-section" x-show="group.label !== 'Other'">
-                <span class="tag-group-label" x-text="group.label"></span>
-                <div class="tag-row">
-                    <template x-for="tag in group.tags" :key="tag">
-                        <button class="tag-pill"
-                            :style="isTagActive(tag) ? `border-color: ${tagColor(tag)}; color: ${tagColor(tag)}; background: ${tagColor(tag)}15` : ''"
-                            @click="toggleTag(tag)"
-                            x-text="tag">
-                        </button>
-                    </template>
-                </div>
-            </div>
-        </template>
-
-        <div class="filter-status" x-show="hasActiveFilters()">
-            <span x-text="`${filteredCount()} match`"></span>
-            <button class="clear-filters" @click="clearFilters()">clear</button>
-        </div>
+<a class="skip-link" href="#main">Skip to content</a>
+<header class="site-head" id="top">
+  <div class="wrap nav-wrap">
+    <a class="brand" href="../../../" aria-label="Krzysztof Mazur, home"><svg class="mark" aria-hidden="true"><use href="../../../assets/icons.svg#mark"></use></svg></a>
+    <nav class="site-nav" aria-label="Main">
+      <a href="../../../">Home</a>
+      <a href="../../../#tools" aria-current="location">Tools</a>
+      <a href="../../../#notes">Notes</a>
+      <a href="../../../#archive">Archive</a>
+    </nav>
+    <div class="nav-actions">
+      <a href="https://github.com/kmazur" aria-label="GitHub profile"><svg class="github" aria-hidden="true"><use href="../../../assets/icons.svg#github"></use></svg><span>GitHub</span></a>
+      <button type="button" class="theme-switch" aria-label="Dark mode" aria-pressed="false" hidden>
+        <svg class="icon moon" aria-hidden="true"><use href="../../../assets/icons.svg#moon"></use></svg>
+        <svg class="icon sun" aria-hidden="true"><use href="../../../assets/icons.svg#sun"></use></svg>
+      </button>
     </div>
+  </div>
+</header>
 
-    <!-- Loading State -->
-    <div class="state-msg" x-show="loading">loading...</div>
-    <div class="state-msg" x-show="loadError" x-text="loadError"></div>
+<main class="wrap" id="main">
+  <div class="tool-head">
+    <div class="tool-heading">
+      <a class="tool-kicker" href="../../../#tools">Tools</a>
+      <h1>Travel Checklist</h1>
+    </div>
+    <svg class="tool-art" aria-hidden="true"><use href="../../../assets/tools.svg#plane"></use></svg>
+    <div class="tool-actions" hidden>
+      <button type="button" class="btn" id="clear" aria-label="Clear all checks"><svg class="icon" aria-hidden="true"><use href="../../../assets/icons.svg#reset"></use></svg> Clear</button>
+      <button type="button" class="btn primary" id="copy" aria-live="polite"><svg class="icon" aria-hidden="true"><use href="../../../assets/icons.svg#copy"></use></svg> <span>Copy list</span></button>
+    </div>
+  </div>
 
-    <!-- Checklist -->
-    <main x-show="!loading && !loadError">
-        <div class="state-msg" x-show="filteredGroups().length === 0">no items match</div>
+  <div class="packing-layout">
+    <aside class="packing-controls" aria-label="Packing progress and filters" hidden>
+      <div class="progress-row panel">
+        <div class="progress-info">
+          <span class="progress-label" role="status"></span>
+          <span class="progress-percent"></span>
+        </div>
+        <div class="progress-track"><div class="progress-fill"></div></div>
+        <p id="storage"></p>
+        <div class="undo" hidden>
+          <span role="status">Checks cleared.</span>
+          <button type="button" id="undo">Undo</button>
+        </div>
+      </div>
+      <details class="filter-bar panel" open>
+        <summary><svg class="icon" aria-hidden="true"><use href="../../../assets/icons.svg#filters"></use></svg> Filters <span class="tag-count"></span><svg class="icon chevron" aria-hidden="true"><use href="../../../assets/icons.svg#chevron"></use></svg></summary>
+        <div class="filter-options"></div>
+      </details>
+    </aside>
+    <div class="packing-list">
+      <div class="list-tools" hidden>
+        <label class="search panel">
+          <svg class="icon" aria-hidden="true"><use href="../../../assets/icons.svg#search"></use></svg>
+          <input class="search-input" type="search" placeholder="Search items" aria-label="Search packing list">
+        </label>
+        <button type="button" class="btn" id="hide-packed" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="../../../assets/icons.svg#eye"></use></svg> Hide packed</button>
+      </div>
+      <div class="filter-status" hidden>
+        <span role="status"></span>
+        <button type="button" class="clear-filters" aria-label="Clear filters, search and tags">Clear filters</button>
+      </div>
+      <div class="state-msg" role="status"></div>
+      <noscript>Enable JavaScript to check items or <a href="./data.json">read the list</a>.</noscript>
+      <div id="categories"></div>
+    </div>
+  </div>
+</main>
 
-        <template x-for="group in filteredGroups()" :key="group.label">
-            <section class="category-group">
-                <div class="category-header" @click="toggleGroup(group.label)">
-                    <div class="category-left">
-                        <span class="category-chevron" :class="{ collapsed: isGroupCollapsed(group.label) }">&#9660;</span>
-                        <span class="category-name" x-text="group.label"></span>
-                    </div>
-                    <span class="category-count">
-                        <span class="category-progress" x-text="groupPackedCount(group.entries)"></span>/<span x-text="group.entries.length"></span>
-                    </span>
-                </div>
+<footer class="wrap site-footer">
+  <span>&copy; Krzysztof Mazur</span>
+  <a class="link back-top" href="#top">Back to top <svg class="icon" aria-hidden="true"><use href="../../../assets/icons.svg#up"></use></svg></a>
+</footer>
 
-                <ul class="item-list" x-show="!isGroupCollapsed(group.label)" x-transition.opacity>
-                    <template x-for="item in group.entries" :key="item.id">
-                        <li>
-                            <label class="item-row" :class="{ checked: isChecked(item.id) }">
-                                <input type="checkbox" :checked="isChecked(item.id)" @change="toggleChecked(item.id)">
-                                <div class="item-content">
-                                    <span class="item-name" x-text="item.name"></span>
-                                    <span class="item-qty" x-show="item.qty" x-text="item.qty"></span>
-                                    <span class="item-note" x-text="item.note" x-show="item.note"></span>
-                                    <span class="item-tags" x-show="item.tags.length">
-                                        <template x-for="tag in item.tags" :key="tag">
-                                            <span class="item-tag" :style="`color: ${tagColor(tag)}`" x-text="tag"></span>
-                                        </template>
-                                    </span>
-                                </div>
-                            </label>
-                        </li>
-                    </template>
-                </ul>
-            </section>
-        </template>
-    </main>
-
-    <footer class="footer">
-        saved in this browser &middot; <span x-text="`${totalCount()} items`"></span>
-    </footer>
-
-</div>
+<template id="category">
+  <section class="category-group panel">
+    <h2>
+      <button type="button" class="category-header" aria-expanded="true">
+        <span class="category-name"></span>
+        <span class="category-count"><span class="category-progress"></span> / <span class="category-total"></span></span>
+        <svg class="icon chevron" aria-hidden="true"><use href="../../../assets/icons.svg#chevron"></use></svg>
+      </button>
+    </h2>
+    <ul class="item-list"></ul>
+  </section>
+</template>
+<template id="item">
+  <li>
+    <label class="item-row">
+      <input type="checkbox">
+      <span class="item-content">
+        <span class="item-name"></span>
+        <span class="item-qty"></span>
+        <span class="item-note"></span>
+      </span>
+      <span class="item-tags"></span>
+    </label>
+  </li>
+</template>
 </body>
 </html>

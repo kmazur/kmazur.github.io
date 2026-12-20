@@ -6,9 +6,7 @@
 .vscode/
 out/
 
-# Java / Gradle
-.gradle/
-build/
-
 # Node
 node_modules/
+test-results/
+playwright-report/

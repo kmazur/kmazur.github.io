@@ -625,75 +625,46 @@ export const UNCERTAINTY_OPTIONS = {
   high: { label: 'High', rangeDown: 0.72, rangeUp: 1.5 },
 };
 
-export const SLIDER_KEYS = [
-  'turns',
-  'sysPrompt',
-  'userMsg',
-  'responseTokens',
-  'thinkingTokens',
-  'toolRounds',
-  'toolResult',
-  'timeBetween',
-  'cacheDrops',
-  'compactions',
-  'compactRatio',
-  'backgroundCost',
-  'webSearches',
-  'execSessions',
-  'hourlyRate',
-  'timeSavedMins',
-  'workdaysPerMonth',
-  'interruptions',
-  'retryRate',
-  'parallelAgents',
-  'parallelAgentCostRatio',
-  'mixQuickFix',
-  'mixFeature',
-  'mixReview',
-  'mixRefactor',
-  'mixExploration',
-  'mixVibe',
-];
-
-export const INTEGER_SLIDER_KEYS = new Set([
-  'turns',
-  'sysPrompt',
-  'userMsg',
-  'responseTokens',
-  'thinkingTokens',
-  'toolRounds',
-  'toolResult',
-  'cacheDrops',
-  'compactions',
-  'webSearches',
-  'execSessions',
-  'hourlyRate',
-  'timeSavedMins',
-  'workdaysPerMonth',
-  'interruptions',
-  'retryRate',
-  'parallelAgents',
-  'mixQuickFix',
-  'mixFeature',
-  'mixReview',
-  'mixRefactor',
-  'mixExploration',
-  'mixVibe',
-]);
-
 export const SLIDER_RANGES = {
-  turns: { min: 1, max: 200 },
-  sysPrompt: { min: 2000, max: 100000 },
-  userMsg: { min: 30, max: 5000 },
-  responseTokens: { min: 50, max: 16000 },
-  thinkingTokens: { min: 0, max: 32000 },
-  toolRounds: { min: 0, max: 15 },
-  toolResult: { min: 50, max: 6000 },
-  timeBetween: { min: 0.5, max: 90 },
-  cacheDrops: { min: 0, max: 15 },
-  compactions: { min: 0, max: 10 },
-  compactRatio: { min: 0.1, max: 0.5 },
-  backgroundCost: { min: 0, max: 0.10 },
-  webSearches: { min: 0, max: 20 },
-  execSessions: { min: 0, max: 10 },
+  hourlyRate: { min: 25, max: 400, step: 5 },
+  timeSavedMins: { min: 0, max: 180, step: 5 },
+  workdaysPerMonth: { min: 10, max: 31, step: 1 },
+  turns: { min: 1, max: 200, step: 1, sensitivity: true },
+  sysPrompt: { min: 2000, max: 100000, step: 1000, sensitivity: true },
+  userMsg: { min: 30, max: 5000, step: 10, sensitivity: true },
+  responseTokens: { min: 50, max: 16000, step: 50, sensitivity: true },
+  thinkingTokens: { min: 0, max: 32000, step: 200, sensitivity: true },
+  toolRounds: { min: 0, max: 15, step: 1, sensitivity: true },
+  toolResult: { min: 50, max: 6000, step: 50, sensitivity: true },
+  backgroundCost: { min: 0, max: 0.10, step: 0.0025, sensitivity: true },
+  webSearches: { min: 0, max: 20, step: 1, sensitivity: true },
+  execSessions: { min: 0, max: 10, step: 1 },
+  interruptions: { min: 0, max: 10, step: 1 },
+  retryRate: { min: 0, max: 100, step: 5 },
+  parallelAgents: { min: 0, max: 6, step: 1 },
+  parallelAgentCostRatio: { min: 0.1, max: 1, step: 0.05 },
+  timeBetween: { min: 0.5, max: 90, step: 0.5, sensitivity: true },
+  cacheDrops: { min: 0, max: 15, step: 1, sensitivity: true },
+  compactions: { min: 0, max: 10, step: 1, sensitivity: true },
+  compactRatio: { min: 0.1, max: 0.5, step: 0.05, sensitivity: true },
+  mixQuickFix: { min: 0, max: 10, step: 1 },
+  mixFeature: { min: 0, max: 10, step: 1 },
+  mixReview: { min: 0, max: 10, step: 1 },
+  mixRefactor: { min: 0, max: 10, step: 1 },
+  mixExploration: { min: 0, max: 10, step: 1 },
+  mixVibe: { min: 0, max: 10, step: 1 },
 };
+
+export const SLIDER_KEYS = Object.keys(SLIDER_RANGES);
+export const CONTEXT_WINDOWS = [200000, 400000, 1000000];
+
+export function getSliderRange(key, provider) {
+  const range = SLIDER_RANGES[key];
+  return key === 'backgroundCost' && provider === 'anthropic' ? { ...range, max: 0.04 } : range;
+}
+
+export function sliderValue(value, { min, max, step }) {
+  const bounded = Math.max(min, Math.min(max, value));
+  // Avoid floating-point tails on fractional controls such as the compaction ratio.
+  return Number((min + Math.round((bounded - min) / step) * step).toFixed(6));
+}

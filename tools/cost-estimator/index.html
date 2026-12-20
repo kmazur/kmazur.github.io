@@ -3,299 +3,354 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>AI Session Cost Estimator</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Syne:wght@700;800&family=Outfit:wght@300;400;500;600;700&family=JetBrains+Mono:ital,wght@0,400;0,600;0,700;1,400&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css">
+<title>AI Cost Estimator — Krzysztof Mazur</title>
+<meta name="description" content="Compare AI coding sessions, inspect token costs by turn and estimate monthly spending across providers.">
+<link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="../../assets/fonts/geist.woff2" as="font" type="font/woff2" crossorigin>
+<script src="../../assets/site.js"></script>
+<link rel="stylesheet" href="../../assets/site.css">
+<link rel="stylesheet" href="./styles.css">
+<script type="module" src="./js/app.js"></script>
 </head>
 <body>
-
-<header>
-  <div class="logo">A</div>
-  <h1>AI Session Cost Estimator</h1>
-  <span class="subtitle">Cross-provider agent cost, speed, and ROI simulator</span>
-  <button class="share-btn" id="shareBtn">Share</button>
-</header>
-
-<div class="app">
-<aside class="sidebar">
-
-  <!-- Presets -->
-  <div class="section" id="sec-presets">
-    <div class="section-header"><span class="chv">&#9660;</span> Quick Start Presets</div>
-    <div class="section-body">
-      <div class="section-hint">Pick a usage pattern. Your environment settings (system prompt, timing, model) stay unchanged.</div>
-      <div class="preset-grid">
-        <button class="preset-card" data-preset="quickFix"><span class="modified-badge">modified</span><div class="preset-name">Quick Bug Fix</div><div class="preset-meta">~8 turns, light tools</div><div class="preset-cost" data-pcost>&mdash;</div></button>
-        <button class="preset-card" data-preset="feature"><span class="modified-badge">modified</span><div class="preset-name">Feature Dev</div><div class="preset-meta">~35 turns, 1 compaction</div><div class="preset-cost" data-pcost>&mdash;</div></button>
-        <button class="preset-card" data-preset="refactor"><span class="modified-badge">modified</span><div class="preset-name">Large Refactor</div><div class="preset-meta">~70 turns, heavy tools</div><div class="preset-cost" data-pcost>&mdash;</div></button>
-        <button class="preset-card" data-preset="review"><span class="modified-badge">modified</span><div class="preset-name">Code Review</div><div class="preset-meta">~12 turns, read-heavy</div><div class="preset-cost" data-pcost>&mdash;</div></button>
-        <button class="preset-card" data-preset="exploration"><span class="modified-badge">modified</span><div class="preset-name">Exploration</div><div class="preset-meta">~40 turns, lots of reads</div><div class="preset-cost" data-pcost>&mdash;</div></button>
-        <button class="preset-card" data-preset="vibe"><span class="modified-badge">modified</span><div class="preset-name">Vibe Coding</div><div class="preset-meta">~100 turns, heavy output</div><div class="preset-cost" data-pcost>&mdash;</div></button>
-      </div>
+<a class="skip-link" href="#main">Skip to content</a>
+<header class="site-head" id="top">
+  <div class="wrap nav-wrap">
+    <a class="brand" href="../../" aria-label="Krzysztof Mazur, home"><svg class="mark" aria-hidden="true"><use href="../../assets/icons.svg#mark"></use></svg></a>
+    <nav class="site-nav" aria-label="Main">
+      <a href="../../">Home</a>
+      <a href="../../#tools" aria-current="location">Tools</a>
+      <a href="../../#notes">Notes</a>
+      <a href="../../#archive">Archive</a>
+    </nav>
+    <div class="nav-actions">
+      <a href="https://github.com/kmazur" aria-label="GitHub profile"><svg class="github" aria-hidden="true"><use href="../../assets/icons.svg#github"></use></svg><span>GitHub</span></a>
+      <button type="button" class="theme-switch" aria-label="Dark mode" aria-pressed="false" hidden>
+        <svg class="icon moon" aria-hidden="true"><use href="../../assets/icons.svg#moon"></use></svg>
+        <svg class="icon sun" aria-hidden="true"><use href="../../assets/icons.svg#sun"></use></svg>
+      </button>
     </div>
   </div>
+</header>
+
+<main class="wrap" id="main" tabindex="-1">
+  <div class="tool-head">
+    <div class="tool-heading">
+      <a class="tool-kicker" href="../../#tools">Tools</a>
+      <h1>AI Cost Estimator</h1>
+    </div>
+    <svg class="tool-art" aria-hidden="true"><use href="../../assets/tools.svg#bars"></use></svg>
+    <div class="tool-actions">
+      <button type="button" class="btn primary" id="shareBtn" aria-live="polite"><svg class="icon" aria-hidden="true"><use href="../../assets/icons.svg#link"></use></svg> <span>Share setup</span></button>
+    </div>
+  </div>
+  <input type="text" id="shareLink" class="share-link" aria-label="Copy this link to share your settings" readonly hidden>
+  <noscript>Enable JavaScript to calculate session costs.</noscript>
+
+<div class="app">
+  <section class="summary-row panel" aria-label="Estimated costs">
+    <div class="summary-card sc-total">
+      <h2>Session cost</h2>
+      <div class="card-value" id="sum-total" aria-live="polite">&mdash;</div>
+      <div class="card-detail" id="session-model"></div>
+    </div>
+    <div class="summary-card sc-monthly">
+      <h2 title="Based on your session mix, workdays and sessions per day">Monthly cost</h2>
+      <div class="card-value" id="sum-monthly">&mdash;</div>
+      <div class="stepper">
+        <button type="button" id="sess-down" aria-label="Decrease daily sessions">−</button>
+        <span><span id="sess-count">4</span><span class="sessions-unit"> sessions</span>/day</span>
+        <button type="button" id="sess-up" aria-label="Increase daily sessions">+</button>
+      </div>
+    </div>
+    <div class="summary-card sc-input"><h3>Input cost</h3><div class="card-value" id="sum-input">&mdash;</div></div>
+    <div class="summary-card sc-output"><h3>Output + thinking</h3><div class="card-value" id="sum-output">&mdash;</div></div>
+    <div class="summary-card sc-calls"><h3>API calls</h3><div class="card-value" id="sum-calls">&mdash;</div></div>
+    <div class="summary-card sc-avg"><h3>Cost per turn</h3><div class="card-value" id="sum-avg">&mdash;</div></div>
+    <details class="details-summary">
+      <summary>Estimate details <svg class="icon chevron" aria-hidden="true"><use href="../../assets/icons.svg#chevron"></use></svg></summary>
+      <p class="summary-sentence" id="summary-sentence"></p>
+      <ul class="estimate-list">
+        <li><span id="sum-tokens"></span> total tokens <span id="sum-extra-detail"></span></li>
+        <li><span id="sum-thinking-pct"></span> of output cost goes to thinking</li>
+        <li><span id="sum-calls-detail"></span></li>
+        <li>Cost per turn is <span id="sum-avg-detail"></span></li>
+        <li id="monthly-plan-detail"></li>
+      </ul>
+    </details>
+  </section>
+
+<details class="sidebar panel" open>
+  <summary><svg class="icon" aria-hidden="true"><use href="../../assets/icons.svg#filters"></use></svg> Session settings <span id="settings-cost"></span><svg class="icon chevron" aria-hidden="true"><use href="../../assets/icons.svg#chevron"></use></svg></summary>
+  <!-- Presets -->
+  <details class="section" id="sec-presets" open>
+    <summary class="section-header">Session presets <svg class="icon chevron" aria-hidden="true"><use href="../../assets/icons.svg#chevron"></use></svg></summary>
+    <div class="section-body">
+      <div class="preset-grid">
+        <button type="button" class="preset-card" data-preset="quickFix"><span class="modified-badge">modified</span><span class="preset-name">Quick fix</span><span class="preset-meta">8 turns</span><span class="preset-cost" data-pcost>&mdash;</span></button>
+        <button type="button" class="preset-card" data-preset="feature"><span class="modified-badge">modified</span><span class="preset-name">Feature work</span><span class="preset-meta">35 turns</span><span class="preset-cost" data-pcost>&mdash;</span></button>
+        <button type="button" class="preset-card" data-preset="refactor"><span class="modified-badge">modified</span><span class="preset-name">Refactor</span><span class="preset-meta">70 turns</span><span class="preset-cost" data-pcost>&mdash;</span></button>
+        <button type="button" class="preset-card" data-preset="review"><span class="modified-badge">modified</span><span class="preset-name">Code review</span><span class="preset-meta">12 turns</span><span class="preset-cost" data-pcost>&mdash;</span></button>
+        <button type="button" class="preset-card" data-preset="exploration"><span class="modified-badge">modified</span><span class="preset-name">Exploration</span><span class="preset-meta">40 turns</span><span class="preset-cost" data-pcost>&mdash;</span></button>
+        <button type="button" class="preset-card" data-preset="vibe"><span class="modified-badge">modified</span><span class="preset-name">Vibe coding</span><span class="preset-meta">100 turns</span><span class="preset-cost" data-pcost>&mdash;</span></button>
+      </div>
+    </div>
+  </details>
 
   <!-- Model & Pricing -->
-  <div class="section" id="sec-model">
-    <div class="section-header"><span class="chv">&#9660;</span> Model &amp; Pricing</div>
+  <details class="section" id="sec-model" open>
+    <summary class="section-header">Model and pricing <svg class="icon chevron" aria-hidden="true"><use href="../../assets/icons.svg#chevron"></use></svg></summary>
     <div class="section-body">
-      <div class="section-hint">Latest public text models only. Cards surface price, context, reasoning control, and major tool constraints before you dive into the full pricing box.</div>
+      <div class="section-hint">Rates and performance are saved estimates. Check provider rates before budgeting.</div>
       <div class="provider-selector" id="provider-selector"></div>
       <div class="model-selector model-selector-grid" id="model-selector"></div>
       <div class="toggle-row">
         <span class="toggle-label" title="Used for model-performance heuristics and comparisons.">Primary task</span>
-        <div class="toggle-group toggle-group-wrap" id="tg-task">
-          <button class="toggle-btn" data-val="quickFix">Fix</button>
-          <button class="toggle-btn active" data-val="feature">Build</button>
-          <button class="toggle-btn" data-val="review">Review</button>
-          <button class="toggle-btn" data-val="refactor">Refactor</button>
-          <button class="toggle-btn" data-val="exploration">Explore</button>
-          <button class="toggle-btn" data-val="vibe">Vibe</button>
+        <div class="toggle-group toggle-group-wrap" id="tg-task" data-setting="taskProfile">
+          <button type="button" class="toggle-btn" data-val="quickFix">Fix</button>
+          <button type="button" class="toggle-btn active" data-val="feature">Build</button>
+          <button type="button" class="toggle-btn" data-val="review">Review</button>
+          <button type="button" class="toggle-btn" data-val="refactor">Refactor</button>
+          <button type="button" class="toggle-btn" data-val="exploration">Explore</button>
+          <button type="button" class="toggle-btn" data-val="vibe">Vibe</button>
         </div>
       </div>
       <div class="toggle-row">
         <span class="toggle-label" title="Normalized reasoning depth mapped onto each provider's controls.">Reasoning effort</span>
-        <div class="toggle-group" id="tg-effort">
-          <button class="toggle-btn" data-val="lean">Lean</button>
-          <button class="toggle-btn active" data-val="balanced">Balanced</button>
-          <button class="toggle-btn" data-val="deep">Deep</button>
-          <button class="toggle-btn" data-val="max">Max</button>
+        <div class="toggle-group" id="tg-effort" data-setting="effort">
+          <button type="button" class="toggle-btn" data-val="lean">Lean</button>
+          <button type="button" class="toggle-btn active" data-val="balanced">Balanced</button>
+          <button type="button" class="toggle-btn" data-val="deep">Deep</button>
+          <button type="button" class="toggle-btn" data-val="max">Max</button>
         </div>
       </div>
       <div class="toggle-row">
         <span class="toggle-label" id="cache-ttl-label" title="How long the estimator assumes cached prefixes stay reusable.">Cache TTL</span>
-        <div class="toggle-group" id="tg-cache">
-          <button class="toggle-btn active" data-val="5m">5 min</button>
-          <button class="toggle-btn" data-val="1h">1 hour</button>
+        <div class="toggle-group" id="tg-cache" data-setting="cacheTTL">
+          <button type="button" class="toggle-btn active" data-val="5m">5 min</button>
+          <button type="button" class="toggle-btn" data-val="1h">1 hour</button>
         </div>
       </div>
       <div class="toggle-row">
         <span class="toggle-label">Context window</span>
-        <div class="toggle-group" id="tg-ctx">
-          <button class="toggle-btn active" data-val="200000">200K</button>
-          <button class="toggle-btn" data-val="400000">400K</button>
-          <button class="toggle-btn" data-val="1000000">1M</button>
+        <div class="toggle-group" id="tg-ctx" data-setting="contextWindow">
+          <button type="button" class="toggle-btn active" data-val="200000">200K</button>
+          <button type="button" class="toggle-btn" data-val="400000">400K</button>
+          <button type="button" class="toggle-btn" data-val="1000000">1M</button>
         </div>
       </div>
-      <div class="pricing-summary" id="pricing-box"></div>
-      <div class="section-hint" id="model-cap-note"></div>
+      <details class="pricing-details">
+        <summary>Rates and model limits</summary>
+        <div class="pricing-summary" id="pricing-box"></div>
+        <p class="section-hint" id="model-cap-note"></p>
+      </details>
     </div>
-  </div>
+  </details>
 
   <!-- Economics -->
-  <div class="section" id="sec-economics">
-    <div class="section-header"><span class="chv">&#9660;</span> Economics</div>
+  <details class="section" id="sec-economics">
+    <summary class="section-header">Economics <svg class="icon chevron" aria-hidden="true"><use href="../../assets/icons.svg#chevron"></use></svg></summary>
     <div class="section-body">
       <div class="section-hint">Translate token spend into developer economics. These inputs power break-even time, net value, and monthly ROI.</div>
-      <div class="control"><div class="control-header"><label title="Fully loaded engineering rate or the rate you want to compare against.">Developer hourly rate</label><span class="control-value" id="v-hourlyRate">$120/hr</span></div><input type="range" id="hourlyRate" min="25" max="400" value="120" step="5"></div>
-      <div class="control"><div class="control-header"><label title="How much engineering time the AI workflow saves you on a typical session.">Time saved / session</label><span class="control-value" id="v-timeSavedMins">20 min</span></div><input type="range" id="timeSavedMins" min="0" max="180" value="20" step="5"></div>
-      <div class="control"><div class="control-header"><label>Workdays / month</label><span class="control-value" id="v-workdaysPerMonth">20 days</span></div><input type="range" id="workdaysPerMonth" min="10" max="31" value="20" step="1"></div>
+      <div class="control"><div class="control-header"><label for="hourlyRate" title="Fully loaded engineering rate or the rate you want to compare against.">Developer hourly rate</label><span class="control-value" id="v-hourlyRate">$120/hr</span></div><input type="range" id="hourlyRate" min="25" max="400" value="120" step="5"></div>
+      <div class="control"><div class="control-header"><label for="timeSavedMins" title="How much engineering time the AI workflow saves you on a typical session.">Time saved / session</label><span class="control-value" id="v-timeSavedMins">20 min</span></div><input type="range" id="timeSavedMins" min="0" max="180" value="20" step="5"></div>
+      <div class="control"><div class="control-header"><label for="workdaysPerMonth">Workdays / month</label><span class="control-value" id="v-workdaysPerMonth">20 days</span></div><input type="range" id="workdaysPerMonth" min="10" max="31" value="20" step="1"></div>
     </div>
-  </div>
+  </details>
 
-  <!-- Session Shape -->
-  <div class="section" id="sec-session">
-    <div class="section-header"><span class="chv">&#9660;</span> Session Shape</div>
+  <!-- Session size -->
+  <details class="section" id="sec-session">
+    <summary class="section-header">Session size <svg class="icon chevron" aria-hidden="true"><use href="../../assets/icons.svg#chevron"></use></svg></summary>
     <div class="section-body">
-      <div class="control"><div class="control-header"><label>Number of turns</label><span class="sens-tag" data-sens="turns"></span><span class="control-value" id="v-turns">25</span></div><input type="range" id="turns" min="1" max="200" value="25"></div>
-      <div class="control"><div class="control-header"><label title="Total reusable instructions, memory files, and tool definitions sent with every API call.">System prompt + memory</label><span class="sens-tag" data-sens="sysPrompt"></span><span class="control-value" id="v-sysPrompt">20,000</span></div><input type="range" id="sysPrompt" min="2000" max="100000" value="20000" step="1000"></div>
-      <div class="control"><div class="control-header"><label>Avg user message (tokens)</label><span class="sens-tag" data-sens="userMsg"></span><span class="control-value" id="v-userMsg">300</span></div><input type="range" id="userMsg" min="30" max="5000" value="300" step="10"></div>
-      <div class="control"><div class="control-header"><label>Avg response (tokens)</label><span class="sens-tag" data-sens="responseTokens"></span><span class="control-value" id="v-responseTokens">1,200</span></div><input type="range" id="responseTokens" min="50" max="16000" value="1200" step="50"></div>
-      <div class="control"><div class="control-header"><label title="Internal reasoning tokens the model uses before responding. Billed at output rate or equivalent cached rates depending on provider.">Avg thinking tokens</label><span class="sens-tag" data-sens="thinkingTokens"></span><span class="control-value" id="v-thinkingTokens">4,000</span></div><input type="range" id="thinkingTokens" min="0" max="32000" value="4000" step="200"></div>
+      <div class="control"><div class="control-header"><label for="turns">Number of turns</label><span class="sens-tag" data-sens="turns"></span><span class="control-value" id="v-turns">25</span></div><input type="range" id="turns" min="1" max="200" value="25"></div>
+      <div class="control"><div class="control-header"><label for="sysPrompt" title="Total reusable instructions, memory files, and tool definitions sent with every API call.">System prompt + memory</label><span class="sens-tag" data-sens="sysPrompt"></span><span class="control-value" id="v-sysPrompt">20,000</span></div><input type="range" id="sysPrompt" min="2000" max="100000" value="20000" step="1000"></div>
+      <div class="control"><div class="control-header"><label for="userMsg">Avg user message (tokens)</label><span class="sens-tag" data-sens="userMsg"></span><span class="control-value" id="v-userMsg">300</span></div><input type="range" id="userMsg" min="30" max="5000" value="300" step="10"></div>
+      <div class="control"><div class="control-header"><label for="responseTokens">Avg response (tokens)</label><span class="sens-tag" data-sens="responseTokens"></span><span class="control-value" id="v-responseTokens">1,200</span></div><input type="range" id="responseTokens" min="50" max="16000" value="1200" step="50"></div>
+      <div class="control"><div class="control-header"><label for="thinkingTokens" title="Internal reasoning tokens the model uses before responding. Billed at output rate or equivalent cached rates depending on provider.">Avg thinking tokens</label><span class="sens-tag" data-sens="thinkingTokens"></span><span class="control-value" id="v-thinkingTokens">4,000</span></div><input type="range" id="thinkingTokens" min="0" max="32000" value="4000" step="200"></div>
     </div>
-  </div>
+  </details>
 
-  <!-- Tool Usage -->
-  <div class="section" id="sec-tools">
-    <div class="section-header"><span class="chv">&#9660;</span> Tool Usage</div>
+  <!-- Tool usage -->
+  <details class="section" id="sec-tools">
+    <summary class="section-header">Tool usage <svg class="icon chevron" aria-hidden="true"><use href="../../assets/icons.svg#chevron"></use></svg></summary>
     <div class="section-body">
       <div class="section-hint">Each tool round adds another model sampling step. Tool loops often resend shared context plus tool outputs, and higher reasoning effort can change how many tool steps a model takes.</div>
-      <div class="control"><div class="control-header"><label title="How many tool calls (file reads, searches, edits) the agent makes before responding. Each resends shared conversation context.">Tool rounds / turn</label><span class="sens-tag" data-sens="toolRounds"></span><span class="control-value" id="v-toolRounds">3</span></div><input type="range" id="toolRounds" min="0" max="15" value="3"></div>
-      <div class="control"><div class="control-header"><label title="Average size of data returned by each tool call (file contents, search results, etc.)">Avg tool result (tokens)</label><span class="sens-tag" data-sens="toolResult"></span><span class="control-value" id="v-toolResult">800</span></div><input type="range" id="toolResult" min="50" max="6000" value="800" step="50"></div>
+      <div class="control"><div class="control-header"><label for="toolRounds" title="How many tool calls (file reads, searches, edits) the agent makes before responding. Each resends shared conversation context.">Tool rounds / turn</label><span class="sens-tag" data-sens="toolRounds"></span><span class="control-value" id="v-toolRounds">3</span></div><input type="range" id="toolRounds" min="0" max="15" value="3"></div>
+      <div class="control"><div class="control-header"><label for="toolResult" title="Average size of data returned by each tool call (file contents, search results, etc.)">Avg tool result (tokens)</label><span class="sens-tag" data-sens="toolResult"></span><span class="control-value" id="v-toolResult">800</span></div><input type="range" id="toolResult" min="50" max="6000" value="800" step="50"></div>
     </div>
-  </div>
+  </details>
 
-  <!-- Provider Extras -->
-  <div class="section" id="sec-extras">
-    <div class="section-header"><span class="chv">&#9660;</span> Provider Extras</div>
+  <!-- Provider extras -->
+  <details class="section" id="sec-extras">
+    <summary class="section-header">Provider extras <svg class="icon chevron" aria-hidden="true"><use href="../../assets/icons.svg#chevron"></use></svg></summary>
     <div class="section-body">
       <div class="section-hint" id="extras-hint">Background overhead, search fees, and execution-session pricing vary by provider. This section adapts to the selected provider.</div>
-      <div class="control"><div class="control-header"><label id="background-label" title="Optional provider-specific background or orchestration overhead per session.">Background overhead (est.)</label><span class="sens-tag" data-sens="backgroundCost"></span><span class="control-value" id="v-backgroundCost">$0.0200</span></div><input type="range" id="backgroundCost" min="0" max="0.04" value="0.02" step="0.0025"></div>
-      <div class="control"><div class="control-header"><label id="websearch-label" title="Provider web search or grounded prompt calls. Search content tokens are still counted separately in tool results.">Web searches / session</label><span class="sens-tag" data-sens="webSearches"></span><span class="control-value" id="v-webSearches">0</span></div><input type="range" id="webSearches" min="0" max="20" value="0" step="1"></div>
-      <div class="control"><div class="control-header"><label id="exec-label" title="Provider execution-session or container-session charges, if any.">Execution sessions</label><span class="control-value" id="v-execSessions">0</span></div><input type="range" id="execSessions" min="0" max="10" value="0" step="1"></div>
+      <div class="control"><div class="control-header"><label for="backgroundCost" id="background-label" title="Optional provider-specific background or orchestration overhead per session.">Background overhead (est.)</label><span class="sens-tag" data-sens="backgroundCost"></span><span class="control-value" id="v-backgroundCost">$0.0200</span></div><input type="range" id="backgroundCost" min="0" max="0.04" value="0.02" step="0.0025"></div>
+      <div class="control"><div class="control-header"><label for="webSearches" id="websearch-label" title="Provider web search or grounded prompt calls. Search content tokens are still counted separately in tool results.">Web searches / session</label><span class="sens-tag" data-sens="webSearches"></span><span class="control-value" id="v-webSearches">0</span></div><input type="range" id="webSearches" min="0" max="20" value="0" step="1"></div>
+      <div class="control"><div class="control-header"><label for="execSessions" id="exec-label" title="Provider execution-session or container-session charges, if any.">Execution sessions</label><span class="control-value" id="v-execSessions">0</span></div><input type="range" id="execSessions" min="0" max="10" value="0" step="1"></div>
     </div>
-  </div>
+  </details>
 
-  <!-- Workflow Reality -->
-  <div class="section" id="sec-workflow">
-    <div class="section-header"><span class="chv">&#9660;</span> Workflow Reality</div>
+  <!-- Retries and agents -->
+  <details class="section" id="sec-workflow">
+    <summary class="section-header">Retries and agents <svg class="icon chevron" aria-hidden="true"><use href="../../assets/icons.svg#chevron"></use></svg></summary>
     <div class="section-body">
-      <div class="section-hint">These are higher-level knobs for what real usage looks like beyond one clean session trace.</div>
+      <div class="section-hint">Adjust for interruptions, extra attempts and work split across agents.</div>
       <div class="toggle-row">
         <span class="toggle-label" title="Research and server-side tools increase pricing variance and hidden overheads.">Tool mix</span>
-        <div class="toggle-group" id="tg-toolmix">
-          <button class="toggle-btn" data-val="local">Local</button>
-          <button class="toggle-btn active" data-val="balanced">Balanced</button>
-          <button class="toggle-btn" data-val="research">Research</button>
-          <button class="toggle-btn" data-val="execution">Execution</button>
+        <div class="toggle-group" id="tg-toolmix" data-setting="toolMix">
+          <button type="button" class="toggle-btn" data-val="local">Local</button>
+          <button type="button" class="toggle-btn active" data-val="balanced">Balanced</button>
+          <button type="button" class="toggle-btn" data-val="research">Research</button>
+          <button type="button" class="toggle-btn" data-val="execution">Execution</button>
         </div>
       </div>
       <div class="toggle-row">
         <span class="toggle-label" title="Controls the lean/heavy monthly range around the blended estimate.">Variance</span>
-        <div class="toggle-group" id="tg-uncertainty">
-          <button class="toggle-btn" data-val="low">Low</button>
-          <button class="toggle-btn active" data-val="med">Med</button>
-          <button class="toggle-btn" data-val="high">High</button>
+        <div class="toggle-group" id="tg-uncertainty" data-setting="uncertainty">
+          <button type="button" class="toggle-btn" data-val="low">Low</button>
+          <button type="button" class="toggle-btn active" data-val="med">Med</button>
+          <button type="button" class="toggle-btn" data-val="high">High</button>
         </div>
       </div>
-      <div class="control"><div class="control-header"><label title="Extra interruptions beyond explicit idle breaks. This approximates cache misses caused by getting pulled away.">Interruption rate</label><span class="control-value" id="v-interruptions">1</span></div><input type="range" id="interruptions" min="0" max="10" value="1" step="1"></div>
-      <div class="control"><div class="control-header"><label title="Sessions that need a major retry, restart, or course correction.">Retry / rework rate</label><span class="control-value" id="v-retryRate">10%</span></div><input type="range" id="retryRate" min="0" max="100" value="10" step="5"></div>
-      <div class="control"><div class="control-header"><label title="Additional helper agents or side sessions that run in parallel.">Parallel agents</label><span class="control-value" id="v-parallelAgents">0</span></div><input type="range" id="parallelAgents" min="0" max="6" value="0" step="1"></div>
-      <div class="control"><div class="control-header"><label title="Approximate cost of each helper as a fraction of the main session.">Helper cost ratio</label><span class="control-value" id="v-parallelAgentCostRatio">35%</span></div><input type="range" id="parallelAgentCostRatio" min="0.1" max="1" value="0.35" step="0.05"></div>
+      <div class="control"><div class="control-header"><label for="interruptions" title="Extra interruptions beyond explicit idle breaks. This approximates cache misses caused by getting pulled away.">Interruption rate</label><span class="control-value" id="v-interruptions">1</span></div><input type="range" id="interruptions" min="0" max="10" value="1" step="1"></div>
+      <div class="control"><div class="control-header"><label for="retryRate" title="Sessions that need a major retry, restart, or course correction.">Retry / rework rate</label><span class="control-value" id="v-retryRate">10%</span></div><input type="range" id="retryRate" min="0" max="100" value="10" step="5"></div>
+      <div class="control"><div class="control-header"><label for="parallelAgents" title="Additional helper agents or side sessions that run in parallel.">Parallel agents</label><span class="control-value" id="v-parallelAgents">0</span></div><input type="range" id="parallelAgents" min="0" max="6" value="0" step="1"></div>
+      <div class="control"><div class="control-header"><label for="parallelAgentCostRatio" title="Approximate cost of each helper as a fraction of the main session.">Helper cost ratio</label><span class="control-value" id="v-parallelAgentCostRatio">35%</span></div><input type="range" id="parallelAgentCostRatio" min="0.1" max="1" value="0.35" step="0.05"></div>
     </div>
-  </div>
+  </details>
 
   <!-- Cache & Timing -->
-  <div class="section" id="sec-cache">
-    <div class="section-header"><span class="chv">&#9660;</span> Cache &amp; Timing</div>
+  <details class="section" id="sec-cache">
+    <summary class="section-header">Cache and timing <svg class="icon chevron" aria-hidden="true"><use href="../../assets/icons.svg#chevron"></use></svg></summary>
     <div class="section-body">
       <div class="section-hint" id="cache-hint">When cache reuse is lost, the next call pays more for the full context. Anthropic uses explicit TTLs; other providers are modeled with an effective reuse window.</div>
-      <div class="control"><div class="control-header"><label>Avg time between turns</label><span class="sens-tag" data-sens="timeBetween"></span><span class="control-value" id="v-timeBetween">1.5 min</span></div><input type="range" id="timeBetween" min="0.5" max="90" value="1.5" step="0.5" class="danger-zone"></div>
-      <div class="control"><div class="control-header"><label id="lbl-cacheDrops" title="Explicit long pauses you already know about. Interruption rate adds more cache misses on top of this.">Manual idle breaks (&gt;5 min gaps)</label><span class="sens-tag" data-sens="cacheDrops"></span><span class="control-value" id="v-cacheDrops">0</span></div><input type="range" id="cacheDrops" min="0" max="15" value="0"></div>
+      <div class="control"><div class="control-header"><label for="timeBetween">Avg time between turns</label><span class="sens-tag" data-sens="timeBetween"></span><span class="control-value" id="v-timeBetween">1.5 min</span></div><input type="range" id="timeBetween" min="0.5" max="90" value="1.5" step="0.5" class="danger-zone"></div>
+      <div class="control"><div class="control-header"><label for="cacheDrops" id="lbl-cacheDrops" title="Explicit long pauses you already know about. Interruption rate adds more cache misses on top of this.">Manual idle breaks (&gt;5 min gaps)</label><span class="sens-tag" data-sens="cacheDrops"></span><span class="control-value" id="v-cacheDrops">0</span></div><input type="range" id="cacheDrops" min="0" max="15" value="0"></div>
       <div class="efficiency-bar-container">
-        <div style="font-size:11px;color:var(--text-muted);margin-bottom:4px;">Cache efficiency</div>
-        <div class="efficiency-bar-bg"><div class="efficiency-bar-fill" id="cache-eff-bar" style="width:0%"></div></div>
+        <div class="efficiency-title">Cache efficiency</div>
+        <div class="efficiency-bar-bg"><div class="efficiency-bar-fill" id="cache-eff-bar"></div></div>
         <div class="efficiency-label"><span id="cache-eff-pct">&mdash;</span><span id="cache-eff-ratio">&mdash;</span></div>
       </div>
     </div>
-  </div>
+  </details>
 
   <!-- Compaction -->
-  <div class="section" id="sec-compact">
-    <div class="section-header"><span class="chv">&#9660;</span> Compaction</div>
+  <details class="section" id="sec-compact">
+    <summary class="section-header">Compaction <svg class="icon chevron" aria-hidden="true"><use href="../../assets/icons.svg#chevron"></use></svg></summary>
     <div class="section-body">
       <div class="section-hint">Manual compactions model explicit summarization on any provider. Auto-compaction is only available when the selected model exposes it natively.</div>
-      <div class="control"><div class="control-header"><label title="Use this to model manual compactions or extra summarization checkpoints beyond the simulator's automatic behavior.">Manual compactions</label><span class="sens-tag" data-sens="compactions"></span><span class="control-value" id="v-compactions">0</span></div><input type="range" id="compactions" min="0" max="10" value="0"></div>
-      <div class="control"><div class="control-header"><label title="What fraction of the conversation is kept after compaction. Lower = more aggressive summarization.">Compaction ratio (kept)</label><span class="sens-tag" data-sens="compactRatio"></span><span class="control-value" id="v-compactRatio">25%</span></div><input type="range" id="compactRatio" min="0.1" max="0.5" value="0.25" step="0.05"></div>
+      <div class="control"><div class="control-header"><label for="compactions" title="Use this to model manual compactions or extra summarization checkpoints beyond the simulator's automatic behavior.">Manual compactions</label><span class="sens-tag" data-sens="compactions"></span><span class="control-value" id="v-compactions">0</span></div><input type="range" id="compactions" min="0" max="10" value="0"></div>
+      <div class="control"><div class="control-header"><label for="compactRatio" title="What fraction of the conversation is kept after compaction. Lower = more aggressive summarization.">Compaction ratio (kept)</label><span class="sens-tag" data-sens="compactRatio"></span><span class="control-value" id="v-compactRatio">25%</span></div><input type="range" id="compactRatio" min="0.1" max="0.5" value="0.25" step="0.05"></div>
       <label class="checkbox-row"><input type="checkbox" id="autoCompact" checked><span id="autoCompact-label">Auto-compact at ~95% context</span></label>
     </div>
-  </div>
+  </details>
 
-  <!-- Session Portfolio -->
-  <div class="section" id="sec-mix">
-    <div class="section-header"><span class="chv">&#9660;</span> Session Portfolio</div>
+  <!-- Session mix -->
+  <details class="section" id="sec-mix">
+    <summary class="section-header">Session mix <svg class="icon chevron" aria-hidden="true"><use href="../../assets/icons.svg#chevron"></use></svg></summary>
     <div class="section-body">
       <div class="section-hint">Weight the kinds of sessions you do most often. Monthly projections use this mix instead of assuming every session looks identical.</div>
-      <div class="control"><div class="control-header"><label>Quick Fix weight</label><span class="control-value" id="v-mixQuickFix">x2</span></div><input type="range" id="mixQuickFix" min="0" max="10" value="2" step="1"></div>
-      <div class="control"><div class="control-header"><label>Feature weight</label><span class="control-value" id="v-mixFeature">x4</span></div><input type="range" id="mixFeature" min="0" max="10" value="4" step="1"></div>
-      <div class="control"><div class="control-header"><label>Review weight</label><span class="control-value" id="v-mixReview">x2</span></div><input type="range" id="mixReview" min="0" max="10" value="2" step="1"></div>
-      <div class="control"><div class="control-header"><label>Refactor weight</label><span class="control-value" id="v-mixRefactor">x1</span></div><input type="range" id="mixRefactor" min="0" max="10" value="1" step="1"></div>
-      <div class="control"><div class="control-header"><label>Exploration weight</label><span class="control-value" id="v-mixExploration">x1</span></div><input type="range" id="mixExploration" min="0" max="10" value="1" step="1"></div>
-      <div class="control"><div class="control-header"><label>Vibe Coding weight</label><span class="control-value" id="v-mixVibe">x0</span></div><input type="range" id="mixVibe" min="0" max="10" value="0" step="1"></div>
+      <div class="control"><div class="control-header"><label for="mixQuickFix">Quick Fix weight</label><span class="control-value" id="v-mixQuickFix">x2</span></div><input type="range" id="mixQuickFix" min="0" max="10" value="2" step="1"></div>
+      <div class="control"><div class="control-header"><label for="mixFeature">Feature weight</label><span class="control-value" id="v-mixFeature">x4</span></div><input type="range" id="mixFeature" min="0" max="10" value="4" step="1"></div>
+      <div class="control"><div class="control-header"><label for="mixReview">Review weight</label><span class="control-value" id="v-mixReview">x2</span></div><input type="range" id="mixReview" min="0" max="10" value="2" step="1"></div>
+      <div class="control"><div class="control-header"><label for="mixRefactor">Refactor weight</label><span class="control-value" id="v-mixRefactor">x1</span></div><input type="range" id="mixRefactor" min="0" max="10" value="1" step="1"></div>
+      <div class="control"><div class="control-header"><label for="mixExploration">Exploration weight</label><span class="control-value" id="v-mixExploration">x1</span></div><input type="range" id="mixExploration" min="0" max="10" value="1" step="1"></div>
+      <div class="control"><div class="control-header"><label for="mixVibe">Vibe coding weight</label><span class="control-value" id="v-mixVibe">x0</span></div><input type="range" id="mixVibe" min="0" max="10" value="0" step="1"></div>
     </div>
-  </div>
+  </details>
+</details>
 
-</aside>
-
-<!-- ─── Main ─── -->
-<main class="main">
-
-  <div class="summary-row">
-    <div class="summary-card sc-total"><div class="card-label">Total Session Cost</div><div class="card-value" id="sum-total">&mdash;</div><div class="card-detail"><span id="sum-tokens">&mdash;</span> total tokens <span id="sum-extra-detail"></span></div></div>
-    <div class="summary-card sc-input"><div class="card-label">Input Cost</div><div class="card-value" id="sum-input">&mdash;</div><div class="card-detail">cached + setup + uncached</div></div>
-    <div class="summary-card sc-output"><div class="card-label">Output + Thinking</div><div class="card-value" id="sum-output">&mdash;</div><div class="card-detail"><span id="sum-thinking-pct">&mdash;</span> from thinking</div></div>
-    <div class="summary-card sc-monthly"><div class="card-label">Monthly Cost</div><div class="card-value" id="sum-monthly">&mdash;</div><div class="card-detail"><div class="stepper"><button class="stepper-btn" id="sess-down">-</button><span id="sess-count">4</span><span class="stepper-label">sessions/day</span><button class="stepper-btn" id="sess-up">+</button></div><div class="summary-subdetail" id="monthly-plan-detail"></div></div></div>
-    <div class="summary-card sc-calls"><div class="card-label">Total API Calls</div><div class="card-value" id="sum-calls">&mdash;</div><div class="card-detail"><span id="sum-calls-detail">&mdash;</span></div></div>
-    <div class="summary-card sc-avg"><div class="card-label">Avg Cost / Turn</div><div class="card-value" id="sum-avg">&mdash;</div><div class="card-detail" id="sum-avg-detail">&mdash;</div></div>
-  </div>
-
-  <div class="summary-sentence" id="summary-sentence"></div>
-
-  <div class="insights-row">
-    <div class="insight-card">
-      <div class="insight-title">Top Cost Drivers</div>
-      <div id="cost-drivers"></div>
+<div class="main">
+  <div class="charts-grid">
+    <div class="panel chart-card full-width">
+      <div class="chart-title"><h2>Cost per turn</h2>
+        <select id="inspect-turn" aria-label="Show API calls by turn"><option value="">Inspect a turn</option></select>
+      </div>
+      <div class="cost-legend"></div>
+      <div class="chart-canvas-wrap"><canvas id="chart-perturn" aria-label="Per-turn stacked cost breakdown" role="img"></canvas><div class="chart-tooltip" id="tip-perturn"></div></div>
     </div>
-    <div class="insight-card">
-      <div class="insight-title">Context Growth Projection</div>
+    <div class="panel chart-card">
+      <h2 class="chart-title">Context size per turn</h2>
+      <div class="chart-canvas-wrap"><canvas id="chart-ctx" aria-label="Context size per turn" role="img"></canvas><div class="chart-tooltip" id="tip-ctx"></div></div>
       <div id="ctx-projection" class="ctx-projection-text"></div>
     </div>
-    <div class="insight-card">
-      <div class="insight-title">Session Mix Planner</div>
+    <div class="panel chart-card">
+      <h2 class="chart-title">Cost breakdown</h2>
+      <div class="donut-container"><div class="donut-canvas-wrap"><canvas id="chart-donut" aria-label="Cost breakdown donut chart" role="img"></canvas></div><div class="donut-legend" id="donut-legend"></div></div>
+    </div>
+    <div class="panel chart-card full-width">
+      <h2 class="chart-title">Model comparison</h2>
+      <p class="explanation">Session cost, estimated cost per successful result, success rate and time to that result.</p>
+      <div class="bar-group" aria-hidden="true" id="bar-comparison"></div>
+      <table class="compare-table" id="compare-table" aria-label="Model comparison"></table>
+    </div>
+  </div>
+
+  <h2 class="section-title">Session insights</h2>
+  <div class="insights-row">
+    <div class="insight-card panel">
+      <h3 class="insight-title">Cost drivers</h3>
+      <div id="cost-drivers"></div>
+    </div>
+    <div class="insight-card panel">
+      <h3 class="insight-title">Session mix</h3>
       <div id="mix-planner"></div>
     </div>
   </div>
 
+  <h2 class="section-title">Budget and planning</h2>
   <div class="projections">
-    <div class="proj-card">
-      <div class="proj-title">Budget Calculator</div>
-      <div class="budget-input-row"><span style="color:var(--text-muted);font-size:13px;">$</span><input class="budget-input" id="budgetInput" type="number" value="100" min="1" step="10"><span style="color:var(--text-muted);font-size:11px;">/ month</span></div>
+    <div class="proj-card panel">
+      <h3 class="proj-title">Monthly budget</h3>
+      <div class="budget-input-row"><span>$</span><input class="budget-input" id="budgetInput" aria-label="Monthly budget in dollars" type="number" value="100" min="0" step="any"><span>/ month</span></div>
       <div class="proj-result" id="proj-budget">&mdash;</div>
       <div class="proj-detail" id="proj-budget-detail"></div>
     </div>
-    <div class="proj-card">
-      <div class="proj-title">Cost per Hour</div>
+    <div class="proj-card panel">
+      <h3 class="proj-title">Cost per hour</h3>
       <div class="proj-result" id="cost-per-hour">&mdash;</div>
       <div class="proj-detail" id="cost-per-hour-detail"></div>
     </div>
-    <div class="proj-card">
-      <div class="proj-title">ROI &amp; Break-even</div>
+    <div class="proj-card panel">
+      <h3 class="proj-title">Break-even time</h3>
       <div class="proj-result" id="proj-roi">&mdash;</div>
       <div class="proj-detail" id="proj-roi-detail"></div>
     </div>
-    <div class="proj-card">
-      <div class="proj-title">Monthly Spend Range</div>
+    <div class="proj-card panel">
+      <h3 class="proj-title">Monthly range</h3>
       <div class="proj-result" id="proj-range">&mdash;</div>
       <div class="proj-detail" id="proj-range-detail"></div>
     </div>
-    <div class="proj-card">
-      <div class="proj-title">Marginal Costs</div>
+    <div class="proj-card panel">
+      <h3 class="proj-title">Marginal costs</h3>
       <div class="proj-result" id="proj-marginal">&mdash;</div>
       <div class="proj-detail" id="proj-marginal-detail"></div>
     </div>
-    <div class="proj-card">
-      <div class="proj-title">Best Alternative</div>
+    <div class="proj-card panel">
+      <h3 class="proj-title">Model value</h3>
       <div class="proj-result" id="proj-model-switch">&mdash;</div>
       <div class="proj-detail" id="proj-model-switch-detail"></div>
     </div>
   </div>
-
-  <div class="charts-grid">
-    <div class="chart-card full-width">
-      <div class="chart-title">Per-Turn Cost<span class="chart-subtitle">click a bar for API-call anatomy</span></div>
-      <div class="chart-canvas-wrap" style="height:210px"><canvas id="chart-perturn" aria-label="Per-turn stacked cost breakdown" role="img"></canvas><div class="chart-tooltip" id="tip-perturn"></div></div>
-    </div>
-    <div class="chart-card full-width">
-      <div class="chart-title">Context Size per Turn</div>
-      <div class="chart-canvas-wrap" style="height:200px"><canvas id="chart-ctx" aria-label="Context size per turn" role="img"></canvas><div class="chart-tooltip" id="tip-ctx"></div></div>
-    </div>
-  </div>
-  <div class="charts-grid">
-    <div class="chart-card">
-      <div class="chart-title">Cost Breakdown</div>
-      <div class="donut-container"><div class="donut-canvas-wrap"><canvas id="chart-donut" aria-label="Cost breakdown donut chart" role="img"></canvas></div><div class="donut-legend" id="donut-legend"></div></div>
-    </div>
-    <div class="chart-card">
-      <div class="chart-title">Model Comparison</div>
-      <div class="bar-group" id="bar-comparison"></div>
-      <div class="compare-table" id="compare-table"></div>
-    </div>
-  </div>
-
-</main>
 </div>
+</div>
+</main>
+
+<footer class="wrap site-footer">
+  <span>&copy; Krzysztof Mazur</span>
+  <a class="link back-top" href="#top">Back to top <svg class="icon" aria-hidden="true"><use href="../../assets/icons.svg#up"></use></svg></a>
+</footer>
 
 <!-- Anatomy overlay -->
-<div class="anatomy-overlay" id="anatomy-overlay" role="dialog" aria-modal="true" aria-label="Turn cost anatomy">
+<dialog class="anatomy-overlay" id="anatomy-overlay" aria-labelledby="anatomy-title">
   <div class="anatomy-panel" id="anatomy-panel">
-    <div class="anatomy-header"><h3 id="anatomy-title">Turn Anatomy</h3><button class="anatomy-close" id="anatomy-close-btn">&times;</button></div>
+    <div class="anatomy-header"><h3 id="anatomy-title">Turn Anatomy</h3><button type="button" class="anatomy-close" id="anatomy-close-btn" aria-label="Close turn details" autofocus>&times;</button></div>
     <div class="anatomy-meta" id="anatomy-meta"></div>
     <div id="anatomy-body"></div>
   </div>
-</div>
+</dialog>
 
-<script type="module" src="js/app.js"></script>
+
 </body>
 </html>

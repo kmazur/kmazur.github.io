@@ -1,27 +1,12 @@
-# Travel Packing Helper
+# Travel Checklist
 
-This page is now a frontend-only checklist app backed by explicit JSON data.
+[Serve the repository over HTTP](../../../README.md#run-locally) and open [the checklist](http://127.0.0.1:8000/experiments/web/travel/).
 
-Stack:
+- Search matches an item's name, note or tags. Selecting several tags shows items with any selected tag. Search and tag filters work together.
+- Open **Filters** on a phone to choose tags. Category buttons hide or show their contents. The overall progress count always covers the full list.
+- **Copy list** copies both packed and remaining items with quantities, including filtered items. Browser clipboard permission may be required.
+- **Clear** in the header clears all checks. Use **Undo** to restore them before you check another item or reload. **Clear filters** resets only search and tags.
 
-- Alpine.js from CDN
-- plain browser JavaScript
-- static HTML and CSS
-- `data.json` as the source of truth
+Edit [data.json](data.json) to change the packing list. Each item needs a unique string `id` and a `name`. Keep IDs stable when renaming items. The optional fields are `category`, `qty`, `note` and `tags`.
 
-What it does:
-
-- loads predefined packing items and travel actions from `data.json`
-- groups items by category and actions by stage
-- lets you tick entries directly in the browser
-- supports search and quick filtering
-- stores progress in local browser storage
-- copies checked entries to the clipboard
-
-Files:
-
-- `index.html`: checklist app page
-- `styles.css`: standalone styling
-- `app.js`: Alpine data model, fetch logic, and persistence
-- `data.json`: predefined items and actions
-
+[checklist.js](checklist.js) handles data validation, clipboard text and storage. [app.js](app.js) renders the page, defines the selectable tag groups and binds controls. Progress uses `travel-packing-checklist-v2` in local storage and can read v1 records. If storage is blocked, the page still works and reports that changes last only until reload.

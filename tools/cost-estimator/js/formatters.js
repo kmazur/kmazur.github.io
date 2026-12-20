@@ -27,10 +27,6 @@ export function fmtMins(v) {
   return Math.round(v) + ' min';
 }
 
-export function fmtRatio(v, digits = 2) {
-  return (+v).toFixed(digits) + 'x';
-}
-
 export function escHtml(s) {
   return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
@@ -63,6 +59,4 @@ export const SLIDER_FORMATTERS = {
   mixRefactor: v => 'x' + Math.round(+v),
   mixExploration: v => 'x' + Math.round(+v),
   mixVibe: v => 'x' + Math.round(+v),
-  sessPerDay: v => Math.round(+v),
-  monthlyBudget: v => fmtCost(+v),
 };

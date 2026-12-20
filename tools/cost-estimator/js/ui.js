@@ -5,7 +5,8 @@ import {
   MODEL_ORDER,
   PRESETS,
   PROVIDERS,
-  SESSION_MIX,
+  CONTEXT_WINDOWS,
+  getSliderRange,
   TASK_PROFILES,
   TOOL_CALL_OVERHEAD,
 } from './constants.js';
@@ -18,7 +19,6 @@ import {
   getModel,
   getProvider,
   getWebSearchUnitCost,
-  simulate,
 } from './simulation.js';
 import { SLIDER_FORMATTERS, fmtCost, fmtMins, fmtPct, fmtTok, escHtml } from './formatters.js';
 import { drawDonut, drawLine, drawStackedBars, buildModelBars } from './charts.js';
@@ -28,7 +28,9 @@ function animateEl(id, target, formatter) {
   if (!state.animState[id]) state.animState[id] = { current: target };
   const s = state.animState[id];
   const from = s.current;
-  if (Math.abs(from - target) < 0.0001) {
+  if (Math.abs(from - target) < 0.0001 || matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    if (s.raf) cancelAnimationFrame(s.raf);
+    s.raf = null;
     s.current = target;
     document.getElementById(id).textContent = formatter(target);
     return;
@@ -63,7 +65,7 @@ function formatCount(value) {
   return value.toFixed(1);
 }
 
-function syncControlValue(key) {
+export function syncControlValue(key) {
   const input = document.getElementById(key);
   const display = document.getElementById(`v-${key}`);
   if (input) input.value = config[key];
@@ -85,79 +87,42 @@ function getCacheMinLabel(model) {
   return 'Not published';
 }
 
-function getCacheBadge(model) {
-  if (model.cacheUnavailable) return 'cache n/a';
-  if (Number.isFinite(model.minCacheable)) return `cache ${fmtTok(model.minCacheable)}+`;
-  if (Number.isFinite(model.cacheMinEstimate)) return `cache ~${fmtTok(model.cacheMinEstimate)}+`;
-  return 'cache varies';
-}
-
-function getReasoningBadge(model) {
-  const labels = {
-    'adaptive thinking + effort': 'adaptive',
-    'manual thinking budget': 'manual budget',
-    'reasoning.effort': 'effort',
-    thinkingLevel: 'thinking level',
-    thinkingBudget: 'budget',
-  };
-  return labels[model.reasoningApiLabel] || model.reasoningApiLabel;
-}
-
 function renderProviderSelectors() {
   const providerBox = document.getElementById('provider-selector');
   const modelBox = document.getElementById('model-selector');
-  providerBox.innerHTML = Object.values(PROVIDERS).map(provider =>
-    `<button class="provider-btn ${provider.id === config.provider ? 'active' : ''}" data-provider="${provider.id}" style="--provider-color:${provider.color}">
-      <span class="provider-title">${escHtml(provider.name)}</span>
-      <small>${escHtml(`${getVisibleModels(provider.id).length} current model${getVisibleModels(provider.id).length === 1 ? '' : 's'}`)}</small>
-    </button>`).join('');
+  if (!providerBox.childElementCount) {
+    providerBox.innerHTML = Object.values(PROVIDERS).map(provider => {
+      return `<button type="button" class="provider-btn" data-provider="${provider.id}">
+        <span class="provider-title">${escHtml(provider.name)}</span>
+      </button>`;
+    }).join('');
+  }
 
+  // Keep the focused card in the DOM while the user changes settings.
+  if (modelBox.dataset.provider === config.provider) return;
+  modelBox.dataset.provider = config.provider;
   const models = getVisibleModels(config.provider);
   modelBox.innerHTML = models.map(model =>
-    `<button class="model-btn model-card ${model.id === config.model ? 'active' : ''}" data-model="${model.id}" style="--model-color:${model.color}">
-      <div class="model-card-top">
-        <div>
-          <div class="model-card-name">${escHtml(model.shortName)}</div>
-          <div class="model-card-sub">${escHtml(`${fmtCost(model.input)}/MTok in · ${fmtCost(model.output)}/MTok out`)}</div>
-        </div>
-        ${model.selectorBadge ? `<span class="model-badge ${escHtml(model.selectorTone || 'current')}">${escHtml(model.selectorBadge)}</span>` : ''}
-      </div>
-      <div class="model-card-blurb">${escHtml(model.selectorBlurb || model.name)}</div>
-      <div class="model-card-meta">
-        <span>${escHtml(fmtTok(model.maxContext))} ctx</span>
-        ${model.maxOutputTokens ? `<span>${escHtml(fmtTok(model.maxOutputTokens))} out</span>` : ''}
-        <span>${escHtml(getReasoningBadge(model))}</span>
-        <span>${escHtml(getCacheBadge(model))}</span>
-      </div>
-      <div class="model-chip-row">
-        ${(model.selectorFeatures || []).map(feature => `<span class="model-chip">${escHtml(feature)}</span>`).join('')}
-      </div>
+    `<button type="button" class="model-btn model-card" data-model="${model.id}">
+      <span class="model-card-top">
+        <span>
+          <span class="model-card-name">${escHtml(model.shortName)}</span>
+          <span class="model-card-sub">${escHtml(`${fmtCost(model.input)}/MTok in · ${fmtCost(model.output)}/MTok out`)}</span>
+        </span>
+      </span>
     </button>`).join('');
 }
 
-function renderTaskAndEffortToggles() {
-  document.querySelectorAll('#tg-task .toggle-btn').forEach(btn => {
-    btn.classList.toggle('active', btn.dataset.val === config.taskProfile);
-  });
-  document.querySelectorAll('#tg-effort .toggle-btn').forEach(btn => {
-    btn.classList.toggle('active', btn.dataset.val === config.effort);
-  });
+function setActive(button, active) {
+  button.classList.toggle('active', active);
+  button.setAttribute('aria-pressed', String(active));
 }
 
-export function applyModelConstraints() {
-  const requestedModel = getModel(config.model);
-  const providerChoices = getVisibleModels(requestedModel.provider);
-  const providerDefaultModel = PROVIDERS[requestedModel.provider]?.defaultModel;
-  const visibleModelId = providerChoices.some(model => model.id === requestedModel.id)
-    ? requestedModel.id
-    : (providerDefaultModel && providerChoices.some(model => model.id === providerDefaultModel)
-      ? providerDefaultModel
-      : providerChoices[0]?.id || MODEL_ORDER[0]);
-  if (config.model !== visibleModelId) config.model = visibleModelId;
-
+function applyModelConstraints() {
   const model = getModel(config.model);
   const provider = getProvider(model.provider);
-  const contextChoices = [200000, 400000, 1000000].filter(value => value <= model.maxContext);
+  config.model = model.id;
+  const contextChoices = CONTEXT_WINDOWS.filter(value => value <= model.maxContext);
   const cacheMinLabel = getCacheMinLabel(model);
   const autoCompactAvailable = !!model.autoCompact;
   const searchUnitCost = getWebSearchUnitCost(model);
@@ -168,27 +133,23 @@ export function applyModelConstraints() {
   if (!contextChoices.includes(config.contextWindow)) {
     config.contextWindow = contextChoices[contextChoices.length - 1] || Math.min(model.maxContext, 200000);
   }
-  if (!autoCompactAvailable) config.autoCompact = false;
   if (!model.searchSupported) config.webSearches = 0;
   if (!model.execFeeSupported) config.execSessions = 0;
 
   renderProviderSelectors();
-  renderTaskAndEffortToggles();
-
-  document.querySelectorAll('#tg-ctx .toggle-btn').forEach(btn => {
-    const val = +btn.dataset.val;
-    btn.disabled = val > model.maxContext;
-    btn.classList.toggle('active', val === config.contextWindow);
-  });
-  document.querySelectorAll('#tg-cache .toggle-btn').forEach(btn => {
-    btn.classList.toggle('active', btn.dataset.val === config.cacheTTL);
-  });
-  document.querySelectorAll('#tg-toolmix .toggle-btn').forEach(btn => {
-    btn.classList.toggle('active', btn.dataset.val === config.toolMix);
-  });
-  document.querySelectorAll('#tg-uncertainty .toggle-btn').forEach(btn => {
-    btn.classList.toggle('active', btn.dataset.val === config.uncertainty);
-  });
+  for (const button of document.querySelectorAll('.provider-btn')) {
+    setActive(button, button.dataset.provider === config.provider);
+  }
+  for (const button of document.querySelectorAll('.model-btn')) {
+    setActive(button, button.dataset.model === config.model);
+  }
+  for (const group of document.querySelectorAll('[data-setting]')) {
+    const key = group.dataset.setting;
+    for (const button of group.querySelectorAll('.toggle-btn')) {
+      if (key === 'contextWindow') button.disabled = Number(button.dataset.val) > model.maxContext;
+      setActive(button, button.dataset.val === String(config[key]));
+    }
+  }
 
   document.getElementById('cache-ttl-label').textContent = provider.cacheTTLNote;
   document.getElementById('extras-hint').textContent = provider.extraHint;
@@ -226,7 +187,7 @@ export function applyModelConstraints() {
   note.textContent = `${provider.name} • ${model.name}. ${longCtx} Cache minimum: ${cacheMinLabel}. Reasoning API: ${model.reasoningApiLabel} (provider default: ${model.effortApiDefault}). ${modelBits.join(' ')} ${supportBits.join(' ')}`.trim();
 
   const bgSlider = document.getElementById('backgroundCost');
-  bgSlider.max = provider.id === 'anthropic' ? '0.04' : '0.10';
+  bgSlider.max = getSliderRange('backgroundCost', provider.id).max;
   document.getElementById('webSearches').disabled = !model.searchSupported;
   document.getElementById('execSessions').disabled = !model.execFeeSupported;
   syncControlValue('backgroundCost');
@@ -235,7 +196,7 @@ export function applyModelConstraints() {
 
   const autoCompactInput = document.getElementById('autoCompact');
   autoCompactInput.disabled = !autoCompactAvailable;
-  autoCompactInput.checked = !!config.autoCompact;
+  autoCompactInput.checked = autoCompactAvailable && config.autoCompact;
   const autoCompactLabel = document.getElementById('autoCompact-label');
   if (autoCompactLabel) {
     autoCompactLabel.textContent = autoCompactAvailable
@@ -267,14 +228,19 @@ export function updateSensitivityBadges() {
   }
 }
 
+const costColors = {
+  crCost: '#209e89', cwCost: '#5085db', unCost: '#eda83a',
+  outCost: '#ff672e', thCost: '#9271cf', compCost: '#d6455b',
+};
+
 function getCostSegments(T) {
   return [
-    { label: 'Cached Input', value: T.crCost, color: '#34d399' },
-    { label: 'Cache Setup', value: T.cwCost, color: '#60a5fa' },
-    { label: 'Uncached Input', value: T.unCost, color: '#f59e0b' },
-    { label: 'Output', value: T.outCost, color: '#a78bfa' },
-    { label: 'Thinking', value: T.thCost, color: '#f472b6' },
-    { label: 'Compaction', value: T.compCost, color: '#f87171' },
+    { label: 'Cached Input', value: T.crCost, color: costColors.crCost },
+    { label: 'Cache Setup', value: T.cwCost, color: costColors.cwCost },
+    { label: 'Uncached Input', value: T.unCost, color: costColors.unCost },
+    { label: 'Output', value: T.outCost, color: costColors.outCost },
+    { label: 'Thinking', value: T.thCost, color: costColors.thCost },
+    { label: 'Compaction', value: T.compCost, color: costColors.compCost },
     { label: 'Agent Overhead', value: T.backgroundCost, color: '#22d3ee' },
     { label: 'Web / Grounding', value: T.webCost, color: '#facc15' },
     { label: 'Exec Sessions', value: T.execCost, color: '#38bdf8' },
@@ -300,13 +266,13 @@ function updateCostDrivers(T) {
     return `<div class="driver-row">
       <span class="driver-label">${escHtml(d.name)}</span>
       <div class="driver-bar-bg"><div class="driver-bar-fill" style="width:${barW}%;background:${escHtml(d.color)}"></div></div>
-      <span class="driver-value" style="color:${escHtml(d.color)}">${escHtml(fmtCost(d.cost))}</span>
+      <span class="driver-value">${escHtml(fmtCost(d.cost))}</span>
       <span class="driver-pct">${escHtml(pct)}%</span>
     </div>`;
   }).join('');
 }
 
-function updateContextProjection(turns, adjustedCfg) {
+function updateContextProjection(turns, adjustedCfg, peakInput) {
   const el = document.getElementById('ctx-projection');
   const limit = adjustedCfg.contextWindow;
   const threshold = limit * AUTO_COMPACT_THRESHOLD;
@@ -316,9 +282,12 @@ function updateContextProjection(turns, adjustedCfg) {
   const firstComp = turns.find(t => t.compaction);
   const lastTurn = turns[turns.length - 1];
 
-  let html = `<div style="margin-bottom:8px">Growth: <strong>${escHtml(fmtTok(growthPerTurn))}</strong> tokens/turn</div>`;
-  if (firstComp) {
-    html += `Compaction hits around <strong>turn ${escHtml(firstComp.turnNumber || firstComp.turn + 1)}</strong> near <span class="highlight">${escHtml(fmtTok(Math.round(threshold)))}</span>.`;
+  let html = `<div class="context-key"><span>Limit ${fmtTok(limit)}</span><span>${adjustedCfg.autoCompact ? 'Auto-compact' : '95% usage'} ${fmtTok(threshold)}</span></div>`;
+  html += `<div>Growth of <strong>${fmtTok(growthPerTurn)}</strong> tokens per turn.</div>`;
+  if (peakInput > limit) {
+    html += `Peak input of <strong>${fmtTok(peakInput)}</strong> exceeds the ${fmtTok(limit)} context window. Costs assume the full input can be processed.`;
+  } else if (firstComp) {
+    html += `First compaction on <strong>turn ${firstComp.turnNumber}</strong>.`;
   } else if (turnsToThreshold <= adjustedCfg.turns * 1.5) {
     html += `At this pace, the 95% context threshold (<span class="highlight">${escHtml(fmtTok(Math.round(threshold)))}</span>) lands around <strong>turn ${escHtml(turnsToThreshold)}</strong>.`;
   } else {
@@ -352,30 +321,25 @@ function updateMixPlanner(planning) {
   `;
 }
 
-function renderCompareTable(rows) {
-  const el = document.getElementById('compare-table');
-  const sorted = [...rows].sort((a, b) => a.costPerSuccessfulOutcome - b.costPerSuccessfulOutcome);
-  const currentRow = sorted.find(row => row.modelId === config.model);
-  const visible = sorted.slice(0, 6);
-  if (currentRow && !visible.some(row => row.modelId === currentRow.modelId)) {
-    visible[visible.length - 1] = currentRow;
-  }
-  el.innerHTML = `
-    <div class="compare-head">
-      <span>Model</span>
-      <span>Raw</span>
-      <span>Good</span>
-      <span>Win</span>
-      <span>Time</span>
-    </div>
-    ${visible.map(row => `
-      <div class="compare-row ${row.modelId === config.model ? 'current' : ''}">
-        <span class="compare-model"><span class="compare-dot" style="background:${escHtml(row.model.color)}"></span>${escHtml(row.model.shortName)}</span>
-        <span>${escHtml(fmtCost(row.rawSession))}</span>
-        <span>${escHtml(fmtCost(row.costPerSuccessfulOutcome))}</span>
-        <span>${escHtml(fmtPct(row.successRate * 100, 0))}</span>
-        <span>${escHtml(fmtMins(row.timeToGoodOutcomeMins))}</span>
-      </div>`).join('')}
+function renderCompareTable(visible) {
+  document.getElementById('compare-table').innerHTML = `
+    <thead><tr>
+      <th scope="col">Model</th>
+      <th scope="col">Session</th>
+      <th scope="col">Result</th>
+      <th scope="col">Success</th>
+      <th scope="col">Time</th>
+    </tr></thead>
+    <tbody>${visible.map(row => `
+      <tr class="${row.modelId === config.model ? 'current' : ''}">
+        <th scope="row">
+          <span class="compare-model"><span class="compare-dot" style="background:${escHtml(row.model.color)}"></span>${escHtml(row.model.shortName)}</span>
+        </th>
+        <td>${escHtml(fmtCost(row.rawSession))}</td>
+        <td>${escHtml(fmtCost(row.costPerSuccessfulOutcome))}</td>
+        <td>${escHtml(fmtPct(row.successRate * 100, 0))}</td>
+        <td>${escHtml(fmtMins(row.timeToGoodOutcomeMins))}</td>
+      </tr>`).join('')}</tbody>
   `;
 }
 
@@ -462,18 +426,13 @@ function updateSummarySentence(res, planning) {
   document.getElementById('summary-sentence').innerHTML = html;
 }
 
-export function updatePresetCosts() {
-  document.querySelectorAll('.preset-card').forEach(btn => {
-    const presetKey = btn.dataset.preset;
-    const p = PRESETS[presetKey];
-    if (!p) return;
-    const r = simulate({ ...config, ...p, taskProfile: presetKey }, config.model, presetKey);
-    const el = btn.querySelector('[data-pcost]');
-    if (el) el.textContent = '~' + fmtCost(r.T.cost);
-  });
+function updatePresetCosts(entries) {
+  for (const { preset, planning } of entries) {
+    document.querySelector(`[data-preset="${preset}"] [data-pcost]`).textContent = '~' + fmtCost(planning.baseSession);
+  }
 }
 
-export function updatePricingBox() {
+function updatePricingBox() {
   const model = getModel(config.model);
   const provider = getProvider(model.provider);
   const cacheMinLabel = model.cacheUnavailable
@@ -514,9 +473,9 @@ export function updatePricingBox() {
   document.getElementById('pricing-box').innerHTML = extraLines.join('');
 }
 
-export function updateIdleLabel() {
+function updateIdleLabel() {
   const ttl = config.cacheTTL === '1h' ? '1 hr' : '5 min';
-  document.getElementById('lbl-cacheDrops').textContent = `Manual idle breaks (>${ttl} gaps)`;
+  document.getElementById('lbl-cacheDrops').textContent = `Manual idle breaks (≥${ttl} gaps)`;
 }
 
 export function detectActivePreset() {
@@ -529,7 +488,7 @@ export function detectActivePreset() {
         break;
       }
     }
-    if (match) return key;
+    if (match && key === config.taskProfile) return key;
   }
   return null;
 }
@@ -539,6 +498,7 @@ export function updatePresetHighlight() {
   document.querySelectorAll('.preset-card').forEach(btn => {
     const pk = btn.dataset.preset;
     btn.classList.remove('active-preset', 'modified');
+    btn.setAttribute('aria-pressed', String(pk === active));
     if (pk === active) btn.classList.add('active-preset');
     else if (pk === state.lastPreset && active === null) btn.classList.add('modified');
   });
@@ -554,14 +514,27 @@ export function updateDangerZone() {
 
 export function update() {
   applyModelConstraints();
-  const res = simulate(config, config.model, config.taskProfile);
-  const planning = computePlanning(config, config.model, config.taskProfile);
-  const currentModel = getModel(config.model);
+  const planning = computePlanning(config);
+  const res = planning.raw;
+  const currentModel = planning.model;
+  if (state.lastResult?.scenario.model.id !== currentModel.id ||
+      state.lastResult?.scenario.adjustedCfg.cacheTTL !== config.cacheTTL) {
+    updatePricingBox();
+    updateIdleLabel();
+  }
+  const inspect = document.getElementById('inspect-turn');
+  if (inspect.options.length !== res.turns.length + 1) {
+    inspect.length = 1;
+    for (const turn of res.turns) inspect.add(new Option(`Turn ${turn.turnNumber}`, turn.turn));
+  }
   state.lastResult = res;
 
+  document.getElementById('session-model').textContent =
+    `${currentModel.name} · ${res.turns.length} turn${res.turns.length === 1 ? '' : 's'}`;
+  document.getElementById('settings-cost').textContent = fmtCost(res.T.cost);
   animateEl('sum-total', res.T.cost, fmtCost);
-  animateEl('sum-input', res.T.crCost + res.T.cwCost + res.T.unCost, fmtCost);
-  animateEl('sum-output', res.T.outCost + res.T.thCost, fmtCost);
+  animateEl('sum-input', res.T.inputCost, fmtCost);
+  animateEl('sum-output', res.T.outputCost, fmtCost);
   animateEl('sum-calls', res.T.apiCalls, v => Math.round(v).toLocaleString());
 
   const adjTurns = res.scenario.adjustedCfg.turns;
@@ -578,59 +551,24 @@ export function update() {
       : '<span class="trend-arrow flat">&#9654;</span> stable';
     document.getElementById('sum-avg-detail').innerHTML = arrow;
   } else {
-    document.getElementById('sum-avg-detail').textContent = '\u2014';
+    document.getElementById('sum-avg-detail').textContent = 'based on a single turn';
   }
 
-  const totalTok = res.T.crTok + res.T.cwTok + res.T.unTok + res.T.outTok + res.T.thTok;
-  document.getElementById('sum-tokens').textContent = fmtTok(totalTok);
+  document.getElementById('sum-tokens').textContent = fmtTok(res.T.totalTok);
   const extrasCost = res.T.backgroundCost + res.T.webCost + res.T.execCost;
   document.getElementById('sum-extra-detail').textContent = extrasCost > 0 ? `+ ${fmtCost(extrasCost)} extras` : '';
   document.getElementById('sum-thinking-pct').textContent =
-    (res.T.outCost + res.T.thCost) > 0 ? fmtPct((res.T.thCost / (res.T.outCost + res.T.thCost)) * 100, 0) : '0%';
+    res.T.outputCost > 0 ? fmtPct((res.T.thCost / res.T.outputCost) * 100, 0) : '0%';
   document.getElementById('sum-calls-detail').textContent =
     `${1 + res.scenario.adjustedCfg.toolRounds} calls/turn x ${res.scenario.adjustedCfg.turns} turns${res.T.apiCalls > res.scenario.adjustedCfg.turns * (1 + res.scenario.adjustedCfg.toolRounds) ? ' + compactions' : ''}`;
 
-  const totalIn = res.T.crTok + res.T.cwTok + res.T.unTok;
+  const totalIn = res.T.inputTok;
   const cacheEff = totalIn > 0 ? (res.T.crTok / totalIn) * 100 : 0;
   document.getElementById('cache-eff-bar').style.width = `${cacheEff.toFixed(1)}%`;
   document.getElementById('cache-eff-pct').textContent = `${cacheEff.toFixed(0)}% cached`;
   document.getElementById('cache-eff-ratio').textContent = `${fmtTok(res.T.crTok)} / ${fmtTok(totalIn)} input`;
 
-  const stackData = res.turns.map(turn => ({
-    x: turn.turnNumber || turn.turn + 1,
-    compaction: turn.compaction,
-    cacheDrop: turn.cacheDrop,
-    segments: [
-      { value: turn.crCost, color: '#34d39988' },
-      { value: turn.cwCost, color: '#60a5fa88' },
-      { value: turn.unCost, color: '#f59e0b88' },
-      { value: turn.outCost + turn.compCost, color: '#a78bfa88' },
-      { value: turn.thCost, color: '#f472b688' },
-    ],
-  }));
-  drawStackedBars(document.getElementById('chart-perturn'), stackData, { height: 200, yFmt: fmtCost });
-
-  const ctxData = res.turns.map(turn => ({
-    x: turn.turnNumber || turn.turn + 1,
-    y: turn.contextSize,
-    compaction: turn.compaction,
-    cacheDrop: turn.cacheDrop,
-  }));
-  drawLine(document.getElementById('chart-ctx'), [{ data: ctxData, color: getModel(config.model).color }], {
-    height: 200,
-    yFmt: fmtTok,
-    limitY: res.scenario.adjustedCfg.contextWindow,
-    limitLabel: `${fmtTok(res.scenario.adjustedCfg.contextWindow)} limit`,
-    thresholdY: res.scenario.adjustedCfg.contextWindow * AUTO_COMPACT_THRESHOLD,
-    thresholdLabel: currentModel.autoCompact ? '95% compact' : '95% context',
-  });
-
-  const segments = getCostSegments(res.T).filter(segment => segment.value > 0.0001);
-  drawDonut(document.getElementById('chart-donut'), segments);
-  document.getElementById('donut-legend').innerHTML = segments.map(segment =>
-    `<div class="legend-item"><div class="legend-dot" style="background:${escHtml(segment.color)}"></div>
-      <span class="legend-label">${escHtml(segment.label)}</span>
-      <span class="legend-value" style="color:${escHtml(segment.color)}">${escHtml(fmtCost(segment.value))}</span></div>`).join('');
+  renderCharts(res);
 
   const compareRows = [...planning.comparisonRows].sort((a, b) => a.costPerSuccessfulOutcome - b.costPerSuccessfulOutcome);
   const currentCompareRow = compareRows.find(row => row.modelId === config.model);
@@ -639,18 +577,62 @@ export function update() {
     visibleCompareRows[visibleCompareRows.length - 1] = currentCompareRow;
   }
   buildModelBars('bar-comparison', visibleCompareRows);
-  renderCompareTable(compareRows);
+  renderCompareTable(visibleCompareRows);
 
   updateProjections(planning);
   updateSummarySentence(res, planning);
-  updatePresetCosts();
+  updatePresetCosts(planning.mixEntries);
   updateCostDrivers(res.T);
-  updateContextProjection(res.turns, res.scenario.adjustedCfg);
+  updateContextProjection(res.turns, planning.adjustedCfg, res.T.peakInput);
   updateMixPlanner(planning);
   updatePresetHighlight();
   updateDangerZone();
-  syncToURL();
+  const link = document.getElementById('shareLink');
+  const url = syncToURL();
+  if (!link.hidden) link.value = url;
 
   clearTimeout(update._sensTm);
   update._sensTm = setTimeout(updateSensitivityBadges, 300);
+}
+
+export function renderCharts(res) {
+  const { adjustedCfg } = res.scenario;
+  const legend = document.querySelector('.cost-legend');
+  if (!legend.childElementCount) {
+    const labels = ['Cache read', 'Cache setup', 'Uncached', 'Output', 'Thinking', 'Compaction'];
+    Object.values(costColors).forEach((color, i) => {
+      const entry = document.createElement('span');
+      entry.style.setProperty('--key-color', color);
+      entry.textContent = labels[i];
+      legend.append(entry);
+    });
+  }
+  const series = Object.entries(costColors);
+  const stackData = res.turns.map(turn => ({
+    x: turn.turnNumber,
+    compaction: turn.compaction,
+    cacheDrop: turn.cacheDrop,
+    segments: series.map(([key, color]) => ({ value: turn[key], color })),
+  }));
+  drawStackedBars(document.getElementById('chart-perturn'), stackData, { height: 200, yFmt: fmtCost });
+
+  const ctxData = res.turns.map(turn => ({
+    x: turn.turnNumber,
+    y: turn.contextSize,
+    compaction: turn.compaction,
+    cacheDrop: turn.cacheDrop,
+  }));
+  drawLine(document.getElementById('chart-ctx'), [{ data: ctxData, color: costColors.outCost }], {
+    height: 200,
+    yFmt: fmtTok,
+    limitY: adjustedCfg.contextWindow,
+    thresholdY: adjustedCfg.contextWindow * AUTO_COMPACT_THRESHOLD,
+  });
+
+  const segments = getCostSegments(res.T).filter(segment => segment.value > 0);
+  drawDonut(document.getElementById('chart-donut'), segments);
+  document.getElementById('donut-legend').innerHTML = segments.map(segment =>
+    `<div class="legend-item"><div class="legend-dot" style="background:${escHtml(segment.color)}"></div>
+      <span class="legend-label">${escHtml(segment.label)}</span>
+      <span class="legend-value">${escHtml(fmtCost(segment.value))}</span></div>`).join('');
 }

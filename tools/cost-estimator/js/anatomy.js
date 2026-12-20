@@ -2,14 +2,13 @@ import { fmtCost, fmtTok, escHtml } from './formatters.js';
 
 export function showAnatomy(turnData) {
   const ov = document.getElementById('anatomy-overlay');
-  ov.classList.add('open');
   const t = turnData;
   document.getElementById('anatomy-title').innerHTML =
-    `Turn ${escHtml(t.turnNumber || t.turn + 1)} Anatomy <span class="badge ${t.warmAtStart ? 'warm' : 'cold'}">${t.warmAtStart ? 'WARM' : 'COLD'} cache</span>`;
+    `Turn ${escHtml(t.turnNumber)} Anatomy <span class="badge ${t.warmAtStart ? 'warm' : 'cold'}">${t.warmAtStart ? 'WARM' : 'COLD'} cache</span>`;
   document.getElementById('anatomy-meta').innerHTML =
     `Context: <span>${escHtml(fmtTok(t.contextSize))}</span> | API calls: <span>${escHtml(t.nCalls)}</span> | Turn cost: <span>${escHtml(fmtCost(t.turnCost))}</span>`
-    + (t.compaction ? ' | <span style="color:#f59e0b">COMPACTION</span>' : '')
-    + (t.cacheDrop ? ' | <span style="color:#f87171">CACHE DROP</span>' : '');
+    + (t.compaction ? ' | <span class="warning">COMPACTION</span>' : '')
+    + (t.cacheDrop ? ' | <span class="warning">CACHE DROP</span>' : '');
 
   let html = '<table class="anatomy-table"><thead><tr><th>Call</th><th>Input</th><th>Cached</th><th>Cache setup</th><th>Uncached</th><th>Output</th><th>Think</th><th>Total</th></tr></thead><tbody>';
   if (t.compDetail) {
@@ -27,14 +26,16 @@ export function showAnatomy(turnData) {
       <td class="th">${call.thinkingTokens > 0 ? fmtCost(call.thCost) : '&mdash;'}</td>
       <td class="tot">${fmtCost(call.totalCost)}</td></tr>`;
   }
+  const total = key => t[key] + (t.compDetail?.[key] ?? 0);
   html += `<tr class="total-row"><td>TURN TOTAL</td><td>&mdash;</td>
-    <td class="cr">${fmtCost(t.crCost)}</td><td class="cw">${fmtCost(t.cwCost)}</td>
-    <td class="un">${fmtCost(t.unCost)}</td><td class="out">${fmtCost(t.outCost)}</td>
-    <td class="th">${fmtCost(t.thCost)}</td><td class="tot">${fmtCost(t.turnCost)}</td></tr>`;
+    <td class="cr">${fmtCost(total('crCost'))}</td><td class="cw">${fmtCost(total('cwCost'))}</td>
+    <td class="un">${fmtCost(total('unCost'))}</td><td class="out">${fmtCost(total('outCost'))}</td>
+    <td class="th">${fmtCost(total('thCost'))}</td><td class="tot">${fmtCost(t.turnCost)}</td></tr>`;
   html += '</tbody></table>';
   document.getElementById('anatomy-body').innerHTML = html;
+  ov.showModal();
 }
 
 export function closeAnatomy() {
-  document.getElementById('anatomy-overlay').classList.remove('open');
+  document.getElementById('anatomy-overlay').close();
 }

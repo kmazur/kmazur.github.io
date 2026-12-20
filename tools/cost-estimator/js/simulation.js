@@ -1,7 +1,8 @@
 import {
   AUTO_COMPACT_THRESHOLD,
   EFFORT_LEVELS,
-  INTEGER_SLIDER_KEYS,
+  getSliderRange,
+  sliderValue,
   MODEL_MIGRATIONS,
   MODELS,
   MODEL_ORDER,
@@ -9,7 +10,6 @@ import {
   PROVIDERS,
   SESSION_MIX,
   SLIDER_RANGES,
-  TASK_PROFILES,
   TOOL_CALL_OVERHEAD,
   TOOL_MIX_OPTIONS,
   UNCERTAINTY_OPTIONS,
@@ -25,11 +25,12 @@ function roundInt(value, min = 0) {
 }
 
 export function getModel(modelId = config.model) {
-  return MODELS[MODEL_MIGRATIONS[modelId] || modelId] || MODELS['claude-sonnet-4.6'];
+  const id = Object.hasOwn(MODEL_MIGRATIONS, modelId) ? MODEL_MIGRATIONS[modelId] : modelId;
+  return MODEL_ORDER.includes(id) ? MODELS[id] : MODELS[PROVIDERS.anthropic.defaultModel];
 }
 
 export function getProvider(providerId) {
-  return PROVIDERS[providerId] || PROVIDERS.anthropic;
+  return Object.hasOwn(PROVIDERS, providerId) ? PROVIDERS[providerId] : PROVIDERS.anthropic;
 }
 
 export function getCacheTTLMinutes(ttl) {
@@ -86,66 +87,68 @@ export function getExecSessionUnitCost(modelOrId = config.model) {
   return model.execFeeSupported ? (model.execSessionCost ?? getProvider(model.provider).execSessionCost ?? 0) : 0;
 }
 
+const REASONING_PROFILES = {
+  'anthropic-effort': {
+    labels: { lean: 'low', balanced: 'medium', deep: 'high', max: 'max' },
+    multipliers: { lean: 0.25, balanced: 0.6, deep: 1, max: 1.35 },
+    floors: { lean: 0, balanced: 0, deep: 0, max: 0 },
+  },
+  'manual-thinking': {
+    labels: { lean: 'disabled', balanced: 'manual budget', deep: 'manual budget', max: 'manual budget' },
+    multipliers: { lean: 0, balanced: 0.55, deep: 1, max: 1.25 },
+    floors: { lean: 0, balanced: 0, deep: 0, max: 0 },
+  },
+  'openai-effort': {
+    labels: { lean: 'none', balanced: 'medium', deep: 'high', max: 'xhigh' },
+    multipliers: { lean: 0, balanced: 0.65, deep: 1, max: 1.35 },
+    floors: { lean: 0, balanced: 0, deep: 0, max: 0 },
+  },
+  'openai-effort-pro': {
+    labels: { lean: 'medium', balanced: 'high', deep: 'high', max: 'xhigh' },
+    multipliers: { lean: 0.45, balanced: 0.85, deep: 1, max: 1.35 },
+    floors: { lean: 512, balanced: 1024, deep: 1024, max: 2048 },
+  },
+  'thinking-budget-required': {
+    labels: { lean: 'low budget', balanced: 'dynamic', deep: 'high budget', max: 'max budget' },
+    multipliers: { lean: 0.45, balanced: 0.75, deep: 1, max: 1.25 },
+    floors: { lean: 512, balanced: 1024, deep: 1024, max: 2048 },
+  },
+  'thinking-budget': {
+    labels: { lean: '0 budget', balanced: 'dynamic', deep: 'high budget', max: 'max budget' },
+    multipliers: { lean: 0, balanced: 0.65, deep: 1, max: 1.2 },
+    floors: { lean: 0, balanced: 0, deep: 512, max: 1024 },
+  },
+  'thinking-budget-optional': {
+    labels: { lean: '0 budget', balanced: 'small budget', deep: 'high budget', max: 'dynamic' },
+    multipliers: { lean: 0, balanced: 0.3, deep: 0.75, max: 1 },
+    floors: { lean: 0, balanced: 512, deep: 1024, max: 0 },
+  },
+  'thinking-level': {
+    labels: { lean: 'minimal', balanced: 'medium', deep: 'high', max: 'high' },
+    multipliers: { lean: 0.18, balanced: 0.55, deep: 1, max: 1.2 },
+    floors: { lean: 128, balanced: 384, deep: 768, max: 1024 },
+  },
+  'thinking-level-pro': {
+    labels: { lean: 'low', balanced: 'medium', deep: 'high', max: 'high' },
+    multipliers: { lean: 0.3, balanced: 0.65, deep: 1, max: 1.22 },
+    floors: { lean: 256, balanced: 512, deep: 1024, max: 1536 },
+  },
+};
+
+const REQUIRED_REASONING_MODES = new Set([
+  'thinking-budget-required',
+  'openai-effort-pro',
+  'thinking-level',
+  'thinking-level-pro',
+]);
+
 function getReasoningSettings(model, effortKey, baseThinkingTokens) {
   const mode = model.reasoningMode;
-  const profiles = {
-    'anthropic-effort': {
-      labels: { lean: 'low', balanced: 'medium', deep: 'high', max: 'max' },
-      multipliers: { lean: 0.25, balanced: 0.6, deep: 1, max: 1.35 },
-      floors: { lean: 0, balanced: 0, deep: 0, max: 0 },
-    },
-    'manual-thinking': {
-      labels: { lean: 'disabled', balanced: 'manual budget', deep: 'manual budget', max: 'manual budget' },
-      multipliers: { lean: 0, balanced: 0.55, deep: 1, max: 1.25 },
-      floors: { lean: 0, balanced: 0, deep: 0, max: 0 },
-    },
-    'openai-effort': {
-      labels: { lean: 'none', balanced: 'medium', deep: 'high', max: 'xhigh' },
-      multipliers: { lean: 0, balanced: 0.65, deep: 1, max: 1.35 },
-      floors: { lean: 0, balanced: 0, deep: 0, max: 0 },
-    },
-    'openai-effort-pro': {
-      labels: { lean: 'medium', balanced: 'high', deep: 'high', max: 'xhigh' },
-      multipliers: { lean: 0.45, balanced: 0.85, deep: 1, max: 1.35 },
-      floors: { lean: 512, balanced: 1024, deep: 1024, max: 2048 },
-    },
-    'thinking-budget-required': {
-      labels: { lean: 'low budget', balanced: 'dynamic', deep: 'high budget', max: 'max budget' },
-      multipliers: { lean: 0.45, balanced: 0.75, deep: 1, max: 1.25 },
-      floors: { lean: 512, balanced: 1024, deep: 1024, max: 2048 },
-    },
-    'thinking-budget': {
-      labels: { lean: '0 budget', balanced: 'dynamic', deep: 'high budget', max: 'max budget' },
-      multipliers: { lean: 0, balanced: 0.65, deep: 1, max: 1.2 },
-      floors: { lean: 0, balanced: 0, deep: 512, max: 1024 },
-    },
-    'thinking-budget-optional': {
-      labels: { lean: '0 budget', balanced: 'small budget', deep: 'high budget', max: 'dynamic' },
-      multipliers: { lean: 0, balanced: 0.3, deep: 0.75, max: 1 },
-      floors: { lean: 0, balanced: 512, deep: 1024, max: 0 },
-    },
-    'thinking-level': {
-      labels: { lean: 'minimal', balanced: 'medium', deep: 'high', max: 'high' },
-      multipliers: { lean: 0.18, balanced: 0.55, deep: 1, max: 1.2 },
-      floors: { lean: 128, balanced: 384, deep: 768, max: 1024 },
-    },
-    'thinking-level-pro': {
-      labels: { lean: 'low', balanced: 'medium', deep: 'high', max: 'high' },
-      multipliers: { lean: 0.3, balanced: 0.65, deep: 1, max: 1.22 },
-      floors: { lean: 256, balanced: 512, deep: 1024, max: 1536 },
-    },
-  };
-  const profile = profiles[mode] || profiles['anthropic-effort'];
+  const profile = REASONING_PROFILES[mode] || REASONING_PROFILES['anthropic-effort'];
   const multiplier = profile.multipliers[effortKey] ?? profile.multipliers.deep ?? 1;
   const floor = profile.floors[effortKey] ?? 0;
-  const requiresReasoningFloor = new Set([
-    'thinking-budget-required',
-    'openai-effort-pro',
-    'thinking-level',
-    'thinking-level-pro',
-  ]).has(mode);
   let tokens = roundInt((baseThinkingTokens || 0) * multiplier, 0);
-  if (floor > 0 && (baseThinkingTokens > 0 || requiresReasoningFloor)) {
+  if (floor > 0 && (baseThinkingTokens > 0 || REQUIRED_REASONING_MODES.has(mode))) {
     tokens = Math.max(tokens, floor);
   }
 
@@ -183,42 +186,17 @@ function costOneCall(inputTok, outputTok, thinkTok, cfg, model, warm, cachedPref
   const R = 1e6;
   const provider = getProvider(model.provider);
   const prices = getCallPricing(model, cfg.cacheTTL, inputTok);
-  let cr = 0;
-  let cw = 0;
-  let un = 0;
-  const minCacheable = getMinCacheableTokens(model);
-  const cacheEligible = minCacheable <= 0 || inputTok >= minCacheable;
+  const cacheEligible = !noCache && inputTok >= getMinCacheableTokens(model);
+  const cr = cacheEligible && warm ? Math.min(cachedPrefix, inputTok) : 0;
+  const fresh = inputTok - cr;
+  const cw = cacheEligible && provider.cacheStrategy === 'write-read' ? fresh : 0;
+  const un = fresh - cw;
 
-  if (noCache || !cacheEligible) {
-    un = inputTok;
-  } else if (provider.cacheStrategy === 'write-read') {
-    if (warm && cachedPrefix > 0) {
-      cr = Math.min(cachedPrefix, inputTok);
-      cw = Math.max(0, inputTok - cachedPrefix);
-    } else {
-      cw = inputTok;
-    }
-  } else {
-    if (warm && cachedPrefix > 0) {
-      cr = Math.min(cachedPrefix, inputTok);
-      un = Math.max(0, inputTok - cachedPrefix);
-      if (provider.cacheStrategy === 'explicit-cache') {
-        cw = Math.max(0, inputTok - cachedPrefix);
-      }
-    } else {
-      un = inputTok;
-      if (provider.cacheStrategy === 'explicit-cache') {
-        cw = inputTok;
-      }
-    }
-  }
-
-  const storageCost = provider.cacheStrategy === 'explicit-cache' && cw > 0
-    ? cw * prices.cacheStoragePerHour * getCacheTTLHours(cfg.cacheTTL) / R
+  // Explicit storage adds a fee on fresh input without increasing the token count.
+  const storageCost = cacheEligible && provider.cacheStrategy === 'explicit-cache'
+    ? fresh * prices.cacheStoragePerHour * getCacheTTLHours(cfg.cacheTTL) / R
     : 0;
-  const cacheSetupCost = provider.cacheStrategy === 'explicit-cache'
-    ? storageCost
-    : cw * prices.cacheWritePrice / R + storageCost;
+  const cacheSetupCost = cw * prices.cacheWritePrice / R + storageCost;
 
   return {
     cr,
@@ -298,21 +276,23 @@ export function buildScenario(cfg, modelId = cfg.model, taskKey = cfg.taskProfil
   };
 }
 
-function simulateAdjusted(cfg, model) {
+function scheduledTurns(turns, count) {
+  // Events happen between turns. Never compact an empty history on turn one.
+  const events = Math.min(count, turns - 1);
+  const spacing = turns / (events + 1);
+  const result = new Set();
+  for (let i = 1; i <= events; i++) result.add(Math.round(i * spacing));
+  return result;
+}
+
+function simulateAdjusted(cfg, model, includeDetails = true) {
   const ttlMin = getCacheTTLMinutes(cfg.cacheTTL);
   const ctxLimit = Math.min(cfg.contextWindow, model.maxContext);
-  const noCache = !!cfg._noCache;
-
-  const dropSet = new Set();
-  if (!noCache && cfg.cacheDrops > 0 && cfg.turns > 1) {
-    const spacing = cfg.turns / (cfg.cacheDrops + 1);
-    for (let i = 1; i <= cfg.cacheDrops; i++) dropSet.add(Math.round(i * spacing));
-  }
-  const compSet = new Set();
-  if (cfg.compactions > 0 && cfg.turns > 1) {
-    const spacing = cfg.turns / (cfg.compactions + 1);
-    for (let i = 1; i <= cfg.compactions; i++) compSet.add(Math.round(i * spacing));
-  }
+  const noCache = !!cfg._noCache || !!model.cacheUnavailable;
+  const dropSet = scheduledTurns(cfg.turns, cfg.cacheDrops);
+  const compSet = scheduledTurns(cfg.turns, cfg.compactions);
+  const nCalls = 1 + cfg.toolRounds;
+  const thinkingPlan = buildThinkingPlan(cfg.thinkingTokens, nCalls);
 
   let ctx = cfg.sysPrompt;
   let warm = false;
@@ -334,6 +314,9 @@ function simulateAdjusted(cfg, model) {
     outTok: 0,
     thTok: 0,
     apiCalls: 0,
+    compInputCost: 0,
+    compOutputCost: 0,
+    peakInput: 0,
   };
   const turns = [];
 
@@ -354,7 +337,7 @@ function simulateAdjusted(cfg, model) {
       const summaryTokens = Math.floor(historyTokens * cfg.compactRatio);
       const c = costOneCall(ctx, summaryTokens, 0, cfg, model, warm, cached, noCache);
       compCost = c.crCost + c.cwCost + c.unCost + c.outCost;
-      compDetail = {
+      if (includeDetails) compDetail = {
         inputTokens: ctx,
         historyTokens,
         outputTokens: summaryTokens,
@@ -362,6 +345,13 @@ function simulateAdjusted(cfg, model) {
         totalCost: compCost,
       };
       T.compCost += compCost;
+      T.compInputCost += c.crCost + c.cwCost + c.unCost;
+      T.compOutputCost += c.outCost;
+      T.crTok += c.cr;
+      T.cwTok += c.cw;
+      T.unTok += c.un;
+      T.outTok += summaryTokens;
+      T.peakInput = Math.max(T.peakInput, ctx);
       T.cost += compCost;
       T.apiCalls++;
       ctx = cfg.sysPrompt + summaryTokens;
@@ -369,20 +359,9 @@ function simulateAdjusted(cfg, model) {
       cached = 0;
     }
 
-    const nCalls = 1 + cfg.toolRounds;
-    const thinkingPlan = buildThinkingPlan(cfg.thinkingTokens, nCalls);
     let curIn = ctx + cfg.userMsg;
-    let tCR = 0;
-    let tCW = 0;
-    let tUN = 0;
-    let tOut = 0;
-    let tTh = 0;
-    let tCRc = 0;
-    let tCWc = 0;
-    let tUNc = 0;
-    let tOc = 0;
-    let tThc = 0;
-    const callDetails = [];
+    const costs = { crCost: 0, cwCost: 0, unCost: 0, outCost: 0, thCost: 0 };
+    const callDetails = includeDetails ? [] : null;
 
     for (let a = 0; a < nCalls; a++) {
       const last = a === nCalls - 1;
@@ -390,7 +369,8 @@ function simulateAdjusted(cfg, model) {
       const thinkTok = thinkingPlan[a] || 0;
       const c = costOneCall(curIn, outTok, thinkTok, cfg, model, warm, cached, noCache);
 
-      callDetails.push({
+      T.peakInput = Math.max(T.peakInput, curIn);
+      callDetails?.push({
         callIndex: a,
         isLast: last,
         inputTokens: curIn,
@@ -402,44 +382,34 @@ function simulateAdjusted(cfg, model) {
         totalCost: c.crCost + c.cwCost + c.unCost + c.outCost + c.thCost,
       });
 
-      tCR += c.cr;
-      tCW += c.cw;
-      tUN += c.un;
-      tOut += outTok;
-      tTh += thinkTok;
-      tCRc += c.crCost;
-      tCWc += c.cwCost;
-      tUNc += c.unCost;
-      tOc += c.outCost;
-      tThc += c.thCost;
+      T.crTok += c.cr;
+      T.cwTok += c.cw;
+      T.unTok += c.un;
+      T.outTok += outTok;
+      T.thTok += thinkTok;
+      costs.crCost += c.crCost;
+      costs.cwCost += c.cwCost;
+      costs.unCost += c.unCost;
+      costs.outCost += c.outCost;
+      costs.thCost += c.thCost;
 
-      if (!noCache && c.cacheEligible) {
-        cached = curIn;
-        warm = true;
-      } else if (!noCache) {
-        cached = 0;
-        warm = false;
-      }
+      warm = c.cacheEligible;
+      cached = warm ? curIn : 0;
       if (!last) curIn += outTok + thinkTok + cfg.toolResult;
     }
 
     T.apiCalls += nCalls;
-    const turnApiCost = tCRc + tCWc + tUNc + tOc + tThc;
-    T.crCost += tCRc;
-    T.cwCost += tCWc;
-    T.unCost += tUNc;
-    T.outCost += tOc;
-    T.thCost += tThc;
+    const turnApiCost = costs.crCost + costs.cwCost + costs.unCost + costs.outCost + costs.thCost;
+    T.crCost += costs.crCost;
+    T.cwCost += costs.cwCost;
+    T.unCost += costs.unCost;
+    T.outCost += costs.outCost;
+    T.thCost += costs.thCost;
     T.cost += turnApiCost;
-    T.crTok += tCR;
-    T.cwTok += tCW;
-    T.unTok += tUN;
-    T.outTok += tOut;
-    T.thTok += tTh;
 
     ctx += cfg.userMsg + cfg.toolRounds * (TOOL_CALL_OVERHEAD + cfg.toolResult) + cfg.responseTokens;
 
-    turns.push({
+    if (includeDetails) turns.push({
       turn: t,
       turnNumber: t + 1,
       contextSize: ctx,
@@ -448,15 +418,11 @@ function simulateAdjusted(cfg, model) {
       compaction: needComp,
       cacheDrop: isDrop,
       warmAtStart: wasWarm && !isDrop,
-      crCost: tCRc,
-      cwCost: tCWc,
-      unCost: tUNc,
-      outCost: tOc,
-      thCost: tThc,
+      ...costs,
       compCost,
       apiCalls: callDetails,
       compDetail,
-      nCalls,
+      nCalls: nCalls + Number(needComp),
     });
   }
 
@@ -465,6 +431,10 @@ function simulateAdjusted(cfg, model) {
   T.execCost = model.execFeeSupported ? Math.max(0, Number(cfg.execSessions) || 0) * getExecSessionUnitCost(model) : 0;
   T.cost += T.backgroundCost + T.webCost + T.execCost;
 
+  T.inputTok = T.crTok + T.cwTok + T.unTok;
+  T.totalTok = T.inputTok + T.outTok + T.thTok;
+  T.inputCost = T.crCost + T.cwCost + T.unCost + T.compInputCost;
+  T.outputCost = T.outCost + T.thCost + T.compOutputCost;
   return { T, turns };
 }
 
@@ -482,7 +452,7 @@ export function simulate(cfg, modelId = cfg.model, taskKey = cfg.taskProfile || 
 
 export function simulateNoCacheCost(cfg, modelId = cfg.model, taskKey = cfg.taskProfile || 'feature') {
   const scenario = buildScenario(cfg, modelId, taskKey);
-  return simulateAdjusted({ ...scenario.adjustedCfg, _noCache: true }, scenario.model).T.cost;
+  return simulateAdjusted({ ...scenario.adjustedCfg, _noCache: true }, scenario.model, false).T.cost;
 }
 
 function getRangeFactors(cfg, model) {
@@ -501,11 +471,12 @@ function getRangeFactors(cfg, model) {
   };
 }
 
-function computePlanningForTask(cfg, modelId = cfg.model, taskKey = cfg.taskProfile || 'feature') {
+function computePlanningForTask(cfg, modelId, taskKey, includeDetails = false) {
   const scenario = buildScenario(cfg, modelId, taskKey);
-  const baseRes = simulateAdjusted(scenario.adjustedCfg, scenario.model);
+  const baseRes = simulateAdjusted(scenario.adjustedCfg, scenario.model, includeDetails);
   const interruptedCfg = getInterruptedCfg(scenario.adjustedCfg);
-  const interruptedRes = simulateAdjusted(interruptedCfg, scenario.model);
+  const interruptedRes = interruptedCfg.cacheDrops === scenario.adjustedCfg.cacheDrops
+    ? baseRes : simulateAdjusted(interruptedCfg, scenario.model, includeDetails);
 
   const effectiveSession = interruptedRes.T.cost * getWorkflowMultiplier(interruptedCfg);
   const laborValue = (cfg.hourlyRate || 0) * ((scenario.adjustedCfg.timeSavedMins || 0) / 60) * scenario.successRate;
@@ -527,17 +498,17 @@ function computePlanningForTask(cfg, modelId = cfg.model, taskKey = cfg.taskProf
     timeToOutcomeMins: scenario.timeToOutcomeMins,
     timeToGoodOutcomeMins,
     netValuePerSession: laborValue - effectiveSession,
-    marginalTurnCost: scenario.adjustedCfg.turns < 200
-      ? simulateAdjusted({ ...scenario.adjustedCfg, turns: Math.round(scenario.adjustedCfg.turns) + 1 }, scenario.model).T.cost - baseRes.T.cost
+    marginalTurnCost: includeDetails
+      ? simulateAdjusted({ ...scenario.adjustedCfg, turns: scenario.adjustedCfg.turns + 1 }, scenario.model, false).T.cost - baseRes.T.cost
       : 0,
-    cacheMissCost: scenario.adjustedCfg.turns > 1
+    cacheMissCost: includeDetails && scenario.adjustedCfg.turns > 1
       ? simulateAdjusted({
         ...scenario.adjustedCfg,
         cacheDrops: Math.min(Math.round(scenario.adjustedCfg.turns) - 1, Math.round(scenario.adjustedCfg.cacheDrops || 0) + 1),
-      }, scenario.model).T.cost - baseRes.T.cost
+      }, scenario.model, false).T.cost - baseRes.T.cost
       : 0,
     effortApiLabel: scenario.effortApiLabel,
-    raw: baseRes,
+    raw: { ...baseRes, scenario },
     interrupted: interruptedRes,
   };
 }
@@ -558,7 +529,7 @@ function getMixEntries(cfg, modelId = cfg.model) {
 }
 
 export function computePlanning(cfg, modelId = cfg.model, taskKey = cfg.taskProfile || 'feature') {
-  const current = computePlanningForTask(cfg, modelId, taskKey);
+  const current = computePlanningForTask(cfg, modelId, taskKey, true);
   const mixEntries = getMixEntries(cfg, modelId);
   const totalWeight = mixEntries.reduce((sum, entry) => sum + entry.weight, 0);
   const blendedSession = totalWeight > 0
@@ -590,10 +561,11 @@ export function computePlanning(cfg, modelId = cfg.model, taskKey = cfg.taskProf
     : 0;
   const sessionsWithinBudget = blendedSession > 0 ? Math.floor(budget / blendedSession) : 0;
 
-  const dominantMix = [...mixEntries].sort((a, b) => b.weight - a.weight)[0] || null;
+  const dominantMix = totalWeight ? [...mixEntries].sort((a, b) => b.weight - a.weight)[0] : null;
 
   const allComparisons = MODEL_ORDER.map(otherModelId => {
-    const other = computePlanningForTask(cfg, otherModelId, taskKey);
+    const other = otherModelId === current.model.id
+      ? current : computePlanningForTask(cfg, otherModelId, taskKey);
     return {
       modelId: otherModelId,
       provider: other.provider,
@@ -641,30 +613,33 @@ export function computePlanning(cfg, modelId = cfg.model, taskKey = cfg.taskProf
     bestOutcome,
     bestValue,
     fastest,
-    presetBudgetView: SESSION_MIX.map(meta => {
-      const monthly = computePlanningForTask({ ...cfg, ...PRESETS[meta.preset] }, modelId, meta.preset).effectiveSession * sessionsPerMonth;
+    presetBudgetView: mixEntries.map(meta => {
+      const monthly = meta.cost * sessionsPerMonth;
       return { label: meta.label, monthly, fits: budget > 0 ? monthly <= budget : false };
     }).sort((a, b) => a.monthly - b.monthly),
   };
 }
 
-function normalizeSensitivityValue(key, value, range) {
-  const bounded = Math.max(range.min, Math.min(range.max, value));
-  return INTEGER_SLIDER_KEYS.has(key) ? Math.round(bounded) : bounded;
+// Sensitivity only needs the cost of the selected workload. Skip comparisons, mix and call traces.
+function effectiveCost(cfg) {
+  const { adjustedCfg, model } = buildScenario(cfg);
+  const interrupted = getInterruptedCfg(adjustedCfg);
+  return simulateAdjusted(interrupted, model, false).T.cost * getWorkflowMultiplier(interrupted);
 }
 
-export function computeSensitivity() {
-  const base = computePlanning(config).effectiveSession;
+export function computeSensitivity(cfg = config) {
+  const base = effectiveCost(cfg);
   if (base === 0) return {};
   const results = {};
-  for (const [key, { min, max }] of Object.entries(SLIDER_RANGES)) {
-    const delta = (max - min) * 0.1;
-    const range = { min, max };
-    const up = { ...config, [key]: normalizeSensitivityValue(key, config[key] + delta, range) };
-    const dn = { ...config, [key]: normalizeSensitivityValue(key, config[key] - delta, range) };
-    const costUp = computePlanning(up).effectiveSession;
-    const costDn = computePlanning(dn).effectiveSession;
-    results[key] = Math.abs(costUp - costDn) / base;
+  for (const [key, spec] of Object.entries(SLIDER_RANGES)) {
+    if (!spec.sensitivity) continue;
+    const range = getSliderRange(key, cfg.provider);
+    const delta = (range.max - range.min) * 0.1;
+    const up = sliderValue(cfg[key] + delta, range);
+    const down = sliderValue(cfg[key] - delta, range);
+    const costUp = effectiveCost({ ...cfg, [key]: up });
+    const costDown = effectiveCost({ ...cfg, [key]: down });
+    results[key] = Math.abs(costUp - costDown) / base;
   }
   return results;
 }

@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" fill="none">
+  <symbol id="bars" viewBox="0 0 220 180" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="1.25">
+    <g opacity=".4" stroke-width=".8">
+      <path d="m8 115 147-77m-91 131 149-78M7 95l146 76M50 73l147 77m-163-46v-56m144 40V15" stroke-dasharray="3 4"/>
+      <path d="M25 51h10m-5-5v10M184 128h10m-5-5v10M100 16h8m-4-4v8"/>
+    </g>
+    <path d="m24 115 67 35 108-56-67-35Z" fill="var(--surface)"/>
+    <path d="m24 115v6l67 35 108-56v-6L91 150Z" fill="var(--soft)"/>
+    <path d="M91 150v6"/>
+    <path d="m116 80 37 19m-66-4 37 19m-66-4 37 19" stroke-width=".8" opacity=".6"/>
+    <g fill="var(--surface)">
+      <path d="M117 84V31l22-12 23 12v53l-23 12Z" fill="var(--accent)"/>
+      <path d="m117 31 22 12 23-12m-23 12v53" fill="none"/>
+      <path d="m117 31 22 12 23-12-23-12Z" opacity=".38" stroke="none"/>
+      <path d="M139 43v53l23-12V31Z" fill="currentColor" opacity=".16" stroke="none"/>
+      <path d="M84 101V64l22-12 23 12v37l-23 12Z"/>
+      <path d="m84 64 22 12 23-12m-23 12v37" fill="none"/>
+      <path d="M51 118V96l22-12 23 12v22l-23 12Z"/>
+      <path d="m51 96 22 12 23-12m-23 12v22" fill="none"/>
+    </g>
+    <path d="m106 76 23-12v37l-23 12zm-33 32 23-12v22l-23 12z" fill="currentColor" opacity=".07"/>
+    <path d="M109 75v36m3-38v36m3-37v36m3-38v36m3-37v35m3-37v36m3-37v35M76 107v21m3-22v20m3-22v20m3-22v21m3-22v20m3-22v21m3-22v20" stroke-width=".75" opacity=".7"/>
+    <path d="m40 79 15-24 19 2 17-28M79 32l12-3 2 12" stroke="var(--accent)" stroke-width="2"/>
+  </symbol>
+
+  <symbol id="plane" viewBox="0 0 220 180" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="1.4">
+    <g opacity=".5" stroke-width=".9">
+      <path d="m44 83 165-65M36 97l148-6m3-86v150M17 133h194" stroke-dasharray="3 5"/>
+      <path d="M59 37h10m-5-5v10m114 92h10m-5-5v10M30 90h8m-4-4v8"/>
+    </g>
+    <path d="M6 138c41 55 87-10 48-15-41-5-16 67 49-9" stroke="var(--accent)" stroke-dasharray="4.3 4.3" stroke-linecap="round" stroke-width="1.7"/>
+    <path d="m54 79 133-52-38 104-31-30-13 12-9-24Z" fill="var(--surface)"/>
+    <path d="m96 89 91-62-78 65-4 21Z" fill="var(--accent)"/>
+    <path d="m109 92 9 9-13 12Z" fill="currentColor"/>
+    <path d="m109 92 78-65-38 104Z" fill="var(--surface)"/>
+    <path d="m110 92 39 38-4-30 41-72Z" fill="currentColor" opacity=".06" stroke="none"/>
+    <path d="m110 92 35 8 41-72M145 100l4 30" opacity=".4" stroke-width=".8"/>
+  </symbol>
+</svg>
